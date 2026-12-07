@@ -52,16 +52,15 @@ Snapshot `route:list --json` termasuk route platform. Endpoint upstream yang coc
 | `GET&#124;HEAD` | `/admin/sales-report/export` | admin.reports.export | MotifnesiaController | [`GET /admin/sales-report/export`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-045) |
 | `GET&#124;HEAD` | `/admin/stock-opname` | admin.stock-opname.index | MotifnesiaController | [`GET /admin/stock-opname`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-046) |
 | `POST` | `/admin/stock-opname/adjust` | admin.stock-opname.adjust | MotifnesiaController | [`POST /admin/stock-opname/adjust`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-047) |
+| `POST` | `/admin/stock-opname/adjust-all` | admin.stock-opname.adjust-all | MotifnesiaController | [API-120](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-120) |
 | `GET&#124;HEAD` | `/admin/stock-procurements` | admin.stock-procurements.index | MotifnesiaController | [`GET /admin/stock-procurements`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-048) |
 | `POST` | `/admin/stock-procurements` | admin.stock-procurements.store | MotifnesiaController | [`POST /admin/stock-procurements`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-049) |
 | `GET&#124;HEAD` | `/admin/stock-procurements/create` | admin.stock-procurements.create | MotifnesiaController | [`GET /admin/stock-procurements/create`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-050) |
 | `GET&#124;HEAD` | `/admin/stock-procurements/{stockProcurement}` | admin.stock-procurements.show | MotifnesiaController | [`GET /admin/stock-procurements/{stockProcurement}`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-051) |
 | `POST` | `/admin/stock-procurements/{stockProcurement}/apply-stock` | admin.stock-procurements.apply-stock | MotifnesiaController | [`POST /admin/stock-procurements/{stockProcurement}/apply-stock`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-052) |
 | `POST` | `/admin/stock-procurements/{stockProcurement}/confirm-arrived` | admin.stock-procurements.confirm-arrived | MotifnesiaController | [`POST /admin/stock-procurements/{stockProcurement}/confirm-arrived`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-053) |
-| `GET&#124;HEAD` | `/admin/suppliers` | admin.suppliers.index | MotifnesiaController | [`GET /admin/suppliers`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-054) |
-| `POST` | `/admin/suppliers` | admin.suppliers.store | MotifnesiaController | [`POST /admin/suppliers`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-055) |
-| `PUT` | `/admin/suppliers/{supplier}` | admin.suppliers.update | MotifnesiaController | [`PUT /admin/suppliers/{supplier}`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-056) |
-| `DELETE` | `/admin/suppliers/{supplier}` | admin.suppliers.destroy | MotifnesiaController | [`DELETE /admin/suppliers/{supplier}`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-057) |
+| `POST` | `/admin/stock-procurements/{stockProcurement}/status` | admin.stock-procurements.status | MotifnesiaController | [API-118](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-118) |
+| `GET&#124;HEAD` | `/admin/stock-procurements/{stockProcurement}/purchase-order` | admin.stock-procurements.po | MotifnesiaController | [API-119](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-119) |
 | `GET&#124;HEAD` | `/admin/warehouse` | admin.warehouse.index | MotifnesiaController | [`GET /admin/warehouse`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-058) |
 | `GET&#124;HEAD` | `/cart` | customer.cart.index | MotifnesiaController | [`GET /cart`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-059) |
 | `POST` | `/cart/add` | customer.cart.add | MotifnesiaController | [`POST /cart/add`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-060) |
@@ -124,6 +123,5 @@ Snapshot `route:list --json` termasuk route platform. Endpoint upstream yang coc
 | `PUT` | `/storage/{path}` | storage.local.upload | Closure | Lokal atau resolusi redirect |
 | `GET&#124;HEAD` | `/supplier/procurements` | supplier.procurements.index | MotifnesiaController | [`GET /supplier/procurements`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-113) |
 | `GET&#124;HEAD` | `/supplier/procurements/{procurement}` | supplier.procurements.show | MotifnesiaController | [`GET /supplier/procurements/{procurement}`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-114) |
-| `POST` | `/supplier/procurements/{procurement}/status` | supplier.procurements.status | MotifnesiaController | [`POST /supplier/procurements/{procurement}/status`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-115) |
 | `GET&#124;HEAD` | `/transaction/success/{orderId}` | customer.transaction.success | MotifnesiaController | [`GET /transaction/success/{orderId}`](../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-116) |
 | `GET&#124;HEAD` | `/up` | — | Closure | Lokal atau resolusi redirect |

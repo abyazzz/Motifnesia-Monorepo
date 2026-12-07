@@ -31,35 +31,13 @@
                 <h1 class="text-3xl font-extrabold text-white mt-1">{{ $procurement->procurement_number }}</h1>
                 <p class="text-sm text-slate-400 mt-2">{{ $procurement->note ?: 'Tidak ada catatan pengadaan.' }}</p>
             </div>
-            <div class="flex flex-wrap gap-3">
-                @if($procurement->status === 'pending')
-                    <form action="{{ route('supplier.procurements.status', $procurement->id) }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="status" value="approved">
-                        <button class="btn-magnetic inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-extrabold transition-all">
-                            <i class="ri-check-line"></i> Setujui Pengadaan
-                        </button>
-                    </form>
-                @elseif($procurement->status === 'approved')
-                    <form action="{{ route('supplier.procurements.status', $procurement->id) }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="status" value="in_delivery">
-                        <button class="btn-magnetic inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold transition-all">
-                            <i class="ri-truck-line"></i> Barang Diantar
-                        </button>
-                    </form>
-                @endif
-                <span class="inline-flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-bold {{ $badgeClasses[$procurement->status] ?? 'bg-slate-500/10 text-slate-300 border-slate-500/20' }}">
-                    {{ $procurement->status_label }}
-                </span>
-            </div>
         </div>
     </div>
 
     <div class="supplier-card rounded-3xl overflow-hidden supply-tilt" data-aos="fade-up">
         <div class="p-5 border-b border-white/10">
             <h2 class="text-xl font-extrabold text-white">Item yang Dipesan</h2>
-            <p class="text-sm text-slate-400 mt-1">Total {{ $procurement->total_qty }} pcs dari {{ $procurement->items->count() }} produk.</p>
+            <p class="text-sm text-slate-400 mt-1">Total {{ $procurement->total_qty }} pcs dari {{ $procurement->items->count() }} baris pengadaan.</p>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm text-slate-300">
@@ -81,6 +59,7 @@
                                     <img src="{{ $item->produk?->image_url }}" alt="{{ $item->produk?->nama_produk }}" class="w-14 h-14 rounded-xl object-cover bg-white/5 border border-white/10">
                                     <div>
                                         <div class="font-extrabold text-white">{{ $item->produk?->nama_produk ?? 'Produk dihapus' }}</div>
+                                        <div class="text-xs text-slate-400">Lengan {{ ucfirst($item->jenis_lengan) }}</div>
                                         <div class="text-xs text-slate-500">{{ $item->produk?->sku ?: 'SKU belum ada' }}</div>
                                     </div>
                                 </div>

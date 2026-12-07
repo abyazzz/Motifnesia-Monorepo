@@ -1,0 +1,43 @@
+usecase-beta
+    %% TARGET: nama dan aktor UC mengikuti indeks skenario.
+    %% Relasi dan use case pendukung adalah PROPOSED; lihat README.
+    direction LR
+
+    actor Customer("Customer")
+    actor Owner("Super Admin Owner")
+    actor Finance("Admin Finance")
+    actor Kasir("Admin Kasir")
+    actor Gudang("Admin Gudang")
+
+    systemBoundary "MotifNesia"
+        UC39("UC-39 Mengajukan Retur Produk")
+        UC40("UC-40 Melihat Status Pengajuan Retur")
+        UC41("UC-41 Meninjau dan Mengelola Pengajuan Retur")
+        UC42("UC-42 Mencatat Penerimaan dan Pemeriksaan Produk Retur")
+        UC43("UC-43 Menentukan Penyelesaian Retur")
+        UC44("UC-44 Memproses Penukaran Produk")
+        UC45("UC-45 Memproses Pengembalian Dana")
+        UC46("UC-46 Melihat Status Pengembalian Dana")
+        validasi_retur("Periksa kelayakan pengajuan retur [pendukung]")
+        stok_retur("Kembalikan produk layak jual ke stok [pendukung]")
+        balik_poin("Balik poin transaksi bila memenuhi syarat [pendukung]")
+    end
+
+    Customer -- UC39
+    Customer -- UC40
+    Kasir -- UC41
+    Owner -- UC41
+    Gudang -- UC42
+    Owner -- UC42
+    Kasir -- UC43
+    Owner -- UC43
+    Gudang -- UC44
+    Kasir -- UC44
+    Owner -- UC44
+    Finance -- UC45
+    Customer -- UC46
+
+    %% Relasi PROPOSED berdasarkan skenario; bukan urutan waktu.
+    UC39 ..> : include validasi_retur
+    stok_retur ..> : extend UC42
+    balik_poin ..> : extend UC45

@@ -2,7 +2,6 @@
 
 use App\Models\Produk;
 use App\Models\ProductSizeStock;
-use App\Models\Supplier;
 use App\Models\User;
 use App\Models\UserAddress;
 use App\Models\WarehouseStock;
@@ -24,12 +23,8 @@ if (in_array('--check', $argv, true)) {
     exit;
 }
 
-foreach (['customer', 'finance', 'kasir', 'gudang', 'owner', 'supplier', 'supplier-lain'] as $name) {
-    $role = match (true) {
-        $name === 'customer' => 'customer',
-        str_starts_with($name, 'supplier') => 'supplier',
-        default => 'admin',
-    };
+foreach (['customer', 'finance', 'kasir', 'gudang', 'owner'] as $name) {
+    $role = $name === 'customer' ? 'customer' : 'admin';
     $user = User::create([
         'name' => $name,
         'full_name' => ucfirst($name).' Browser Test',
@@ -40,9 +35,6 @@ foreach (['customer', 'finance', 'kasir', 'gudang', 'owner', 'supplier', 'suppli
         'account_status' => 'active',
     ]);
 
-    if ($role === 'supplier') {
-        Supplier::create(['user_id' => $user->id, 'name' => ucfirst($name).' Browser Test', 'status' => 'active']);
-    }
     if ($role === 'customer') {
         UserAddress::create([
             'user_id' => $user->id, 'recipient_name' => 'Browser Test', 'phone_number' => '081234567891',
@@ -53,12 +45,18 @@ foreach (['customer', 'finance', 'kasir', 'gudang', 'owner', 'supplier', 'suppli
 }
 
 $product = Produk::create([
-    'nama_produk' => 'Batik Browser Test', 'harga' => 150000, 'stok' => 10, 'kategori' => 'Pria',
+    'nama_produk' => 'Batik Browser Test', 'harga' => 150000, 'kategori' => 'Pria',
     'ukuran' => 'M', 'is_active' => true,
 ]);
 
-ProductSizeStock::create(['produk_id' => $product->id, 'ukuran' => 'M', 'stok' => 10]);
-WarehouseStock::create(['produk_id' => $product->id, 'ukuran' => 'M', 'stok' => 10]);
+foreach (['pendek' => 10, 'panjang' => 7] as $sleeve => $qty) {
+    $stock = ['produk_id' => $product->id, 'jenis_lengan' => $sleeve, 'ukuran' => 'M', 'stok' => $qty];
+    ProductSizeStock::create($stock);
+    WarehouseStock::create($stock);
+}
+$shortLarge = ['produk_id' => $product->id, 'jenis_lengan' => 'pendek', 'ukuran' => 'L', 'stok' => 3];
+ProductSizeStock::create($shortLarge);
+WarehouseStock::create($shortLarge);
 
 $app->make(Kernel::class)->call('db:seed', [
     '--class' => 'MetodePengirimanSeeder', '--force' => true,

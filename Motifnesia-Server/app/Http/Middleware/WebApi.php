@@ -99,7 +99,7 @@ class WebApi
                 if ($request->routeIs('v1.admin.membership-broadcast.index')) {
                     $session->forget(['broadcast_message', 'broadcast_caption']);
                 }
-                $persist($session->only(['checkout_items', 'checkout_data', 'broadcast_message', 'broadcast_caption']));
+                $persist($session->only(['checkout_items', 'checkout_data', 'pending_payment_order_id', 'broadcast_message', 'broadcast_caption']));
             }
 
             if ($response instanceof RedirectResponse) {

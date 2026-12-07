@@ -17,7 +17,7 @@ class SupplierController extends Controller
 {
     public function index()
     {
-        Gate::authorize('is-owner');
+        Gate::authorize('is-gudang');
 
         $suppliers = Supplier::withCount('procurements')
             ->with('user')
@@ -33,7 +33,7 @@ class SupplierController extends Controller
 
     public function store(Request $request)
     {
-        Gate::authorize('is-owner');
+        Gate::authorize('is-gudang');
 
         $data = $this->validatedSupplier($request);
         $password = $data['password'] ?? null;
@@ -51,7 +51,7 @@ class SupplierController extends Controller
 
     public function update(Request $request, Supplier $supplier)
     {
-        Gate::authorize('is-owner');
+        Gate::authorize('is-gudang');
 
         $data = $this->validatedSupplier($request, $supplier);
         $password = $data['password'] ?? null;
@@ -68,7 +68,10 @@ class SupplierController extends Controller
 
     public function destroy(Supplier $supplier)
     {
-        Gate::authorize('is-owner');
+        Gate::authorize('is-gudang');
+        if ($supplier->user) {
+            Gate::authorize('manage-existing-supplier-account', $supplier->user);
+        }
 
         $supplier->update(['status' => 'inactive']);
 
@@ -109,6 +112,7 @@ class SupplierController extends Controller
         }
 
         if ($existingUser) {
+            Gate::authorize('manage-existing-supplier-account', $existingUser);
             $payload = [
                 'full_name' => $data['contact_person'] ?: $data['name'],
                 'email' => $email ?: $existingUser->email,
@@ -138,6 +142,7 @@ class SupplierController extends Controller
         }
 
         if ($user) {
+            Gate::authorize('manage-existing-supplier-account', $user);
             $user->update([
                 'full_name' => $data['contact_person'] ?: $data['name'],
                 'role' => 'supplier',

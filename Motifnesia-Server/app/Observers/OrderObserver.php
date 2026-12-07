@@ -71,16 +71,18 @@ class OrderObserver
                 'is_read' => false,
             ]);
 
-            // Notifikasi untuk customer
-            Notification::create([
-                'user_id' => $order->user_id,
-                'type' => 'order',
-                'title' => 'Status Pesanan Anda: ' . $statusName,
-                'message' => 'Status pengiriman pesanan #' . $order->id . ' telah diperbarui menjadi: ' . $statusName,
-                'link' => FrontendUrl::to('customer.profile.index'),
-                'priority' => $priority,
-                'is_read' => false,
-            ]);
+            // Midtrans settlement sends its own payment notification for the move to processing.
+            if (! ($order->midtrans_channel && (int) $order->delivery_status_id === (int) config('order.delivery_status.processing'))) {
+                Notification::create([
+                    'user_id' => $order->user_id,
+                    'type' => 'order',
+                    'title' => 'Status Pesanan Anda: ' . $statusName,
+                    'message' => 'Pesanan '.$order->order_number.' berstatus '.$statusName.'.',
+                    'link' => FrontendUrl::to('customer.transaction.success', $order->id),
+                    'priority' => $priority,
+                    'is_read' => false,
+                ]);
+            }
 
             // Jika status berubah menjadi "Sampai", update kolom terjual
             if (strtolower($statusName) === 'sampai' && ! $order->sold_counted_at) {

@@ -5,7 +5,7 @@
 @section('content')
 <div class="space-y-6">
     {{-- Header & Filters --}}
-    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 glass-card p-4 rounded-2xl animate-fade-slide-up">
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 glass-card p-4 rounded-2xl">
         <h2 class="text-xl font-bold font-['Plus_Jakarta_Sans'] text-white">Ringkasan Penjualan</h2>
         
         <div class="flex items-center gap-3 w-full sm:w-auto">
@@ -19,26 +19,26 @@
             </select>
             
             <a href="{{ route('admin.reports.export') }}?period={{ $currentPeriod }}" 
-               class="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 hover:shadow-lg hover:shadow-emerald-500/20 hover:scale-[1.02] text-white font-semibold rounded-xl transition-all text-sm whitespace-nowrap">
+               class="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl transition-colors text-sm whitespace-nowrap">
                 <i class="ri-file-excel-2-line text-lg"></i>
                 <span class="hidden sm:inline">Export Excel</span>
             </a>
         </div>
     </div>
 
-    {{-- Metrics Cards (Alpine.js Count Up) --}}
+    {{-- Metrics Cards --}}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         
         {{-- Revenue Card --}}
-        <div class="glass-card rounded-2xl p-6 relative overflow-hidden group hover:border-amber-500/50 transition-colors animate-fade-slide-up" style="animation-delay: 0.1s;">
+        <div class="glass-card rounded-2xl p-6 relative overflow-hidden group hover:border-amber-500/50 transition-colors">
             <div class="flex justify-between items-start mb-4 relative z-10">
                 <div>
                     <p class="text-slate-400 text-sm font-medium mb-1">Total Revenue</p>
-                    <h3 class="text-2xl font-bold text-white font-['Plus_Jakarta_Sans']" x-data="{ count: 0 }" x-init="let target = {{ $totalRevenue }}; let interval = setInterval(() => { count += target/30; if(count >= target) { count = target; clearInterval(interval); } }, 50)">
-                        Rp <span x-text="Math.round(count).toLocaleString('id-ID')">0</span>
+                    <h3 class="text-2xl font-bold text-white font-['Plus_Jakarta_Sans']">
+                        Rp {{ number_format($totalRevenue, 0, ',', '.') }}
                     </h3>
                 </div>
-                <div class="w-12 h-12 bg-amber-500/10 text-amber-500 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 group-hover:bg-amber-500 group-hover:text-white transition-all">
+                <div class="w-12 h-12 bg-amber-500/10 text-amber-500 rounded-2xl flex items-center justify-center text-2xl group-hover:bg-amber-500 group-hover:text-white transition-colors">
                     <i class="ri-money-dollar-circle-line"></i>
                 </div>
             </div>
@@ -48,15 +48,15 @@
         </div>
         
         {{-- Total Orders Card --}}
-        <div class="glass-card rounded-2xl p-6 relative overflow-hidden group hover:border-blue-500/50 transition-colors animate-fade-slide-up" style="animation-delay: 0.2s;">
+        <div class="glass-card rounded-2xl p-6 relative overflow-hidden group hover:border-blue-500/50 transition-colors">
             <div class="flex justify-between items-start mb-4 relative z-10">
                 <div>
                     <p class="text-slate-400 text-sm font-medium mb-1">Total Orders</p>
-                    <h3 class="text-2xl font-bold text-white font-['Plus_Jakarta_Sans']" x-data="{ count: 0 }" x-init="let target = {{ $totalOrders }}; let interval = setInterval(() => { count += Math.ceil(target/30); if(count >= target) { count = target; clearInterval(interval); } }, 50)">
-                        <span x-text="count">0</span>
+                    <h3 class="text-2xl font-bold text-white font-['Plus_Jakarta_Sans']">
+                        {{ number_format($totalOrders, 0, ',', '.') }}
                     </h3>
                 </div>
-                <div class="w-12 h-12 bg-blue-500/10 text-blue-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 group-hover:bg-blue-500 group-hover:text-white transition-all">
+                <div class="w-12 h-12 bg-blue-500/10 text-blue-400 rounded-2xl flex items-center justify-center text-2xl group-hover:bg-blue-500 group-hover:text-white transition-colors">
                     <i class="ri-shopping-cart-2-line"></i>
                 </div>
             </div>
@@ -66,15 +66,15 @@
         </div>
 
         {{-- Products Sold Card --}}
-        <div class="glass-card rounded-2xl p-6 relative overflow-hidden group hover:border-purple-500/50 transition-colors animate-fade-slide-up" style="animation-delay: 0.3s;">
+        <div class="glass-card rounded-2xl p-6 relative overflow-hidden group hover:border-purple-500/50 transition-colors">
             <div class="flex justify-between items-start mb-4 relative z-10">
                 <div>
                     <p class="text-slate-400 text-sm font-medium mb-1">Products Sold</p>
-                    <h3 class="text-2xl font-bold text-white font-['Plus_Jakarta_Sans']" x-data="{ count: 0 }" x-init="let target = {{ $totalProductsSold }}; let interval = setInterval(() => { count += Math.ceil(target/30); if(count >= target) { count = target; clearInterval(interval); } }, 50)">
-                        <span x-text="count">0</span>
+                    <h3 class="text-2xl font-bold text-white font-['Plus_Jakarta_Sans']">
+                        {{ number_format($totalProductsSold, 0, ',', '.') }}
                     </h3>
                 </div>
-                <div class="w-12 h-12 bg-purple-500/10 text-purple-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 group-hover:bg-purple-500 group-hover:text-white transition-all">
+                <div class="w-12 h-12 bg-purple-500/10 text-purple-400 rounded-2xl flex items-center justify-center text-2xl group-hover:bg-purple-500 group-hover:text-white transition-colors">
                     <i class="ri-shopping-bag-3-line"></i>
                 </div>
             </div>
@@ -84,15 +84,15 @@
         </div>
 
         {{-- Avg Order Value Card --}}
-        <div class="glass-card rounded-2xl p-6 relative overflow-hidden group hover:border-emerald-500/50 transition-colors animate-fade-slide-up" style="animation-delay: 0.4s;">
+        <div class="glass-card rounded-2xl p-6 relative overflow-hidden group hover:border-emerald-500/50 transition-colors">
             <div class="flex justify-between items-start mb-4 relative z-10">
                 <div>
                     <p class="text-slate-400 text-sm font-medium mb-1">Avg Order Value</p>
-                    <h3 class="text-2xl font-bold text-white font-['Plus_Jakarta_Sans']" x-data="{ count: 0 }" x-init="let target = {{ $averageOrderValue }}; let interval = setInterval(() => { count += target/30; if(count >= target) { count = target; clearInterval(interval); } }, 50)">
-                        Rp <span x-text="Math.round(count).toLocaleString('id-ID')">0</span>
+                    <h3 class="text-2xl font-bold text-white font-['Plus_Jakarta_Sans']">
+                        Rp {{ number_format($averageOrderValue, 0, ',', '.') }}
                     </h3>
                 </div>
-                <div class="w-12 h-12 bg-emerald-500/10 text-emerald-400 rounded-2xl flex items-center justify-center text-2xl group-hover:scale-110 group-hover:bg-emerald-500 group-hover:text-white transition-all">
+                <div class="w-12 h-12 bg-emerald-500/10 text-emerald-400 rounded-2xl flex items-center justify-center text-2xl group-hover:bg-emerald-500 group-hover:text-white transition-colors">
                     <i class="ri-bar-chart-box-line"></i>
                 </div>
             </div>
@@ -124,7 +124,7 @@
     </div>
 
     {{-- Charts Section --}}
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-slide-up" style="animation-delay: 0.5s;">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {{-- Area Chart --}}
         <div class="lg:col-span-2 glass-card rounded-3xl p-6">
             <h2 class="text-lg font-bold font-['Plus_Jakarta_Sans'] text-white mb-6 flex items-center gap-2">
@@ -143,7 +143,7 @@
     </div>
 
     {{-- Orders Table --}}
-    <div class="glass-card rounded-3xl p-6 overflow-hidden animate-fade-slide-up" style="animation-delay: 0.6s;">
+    <div class="glass-card rounded-3xl p-6 overflow-hidden">
         <h2 class="text-lg font-bold font-['Plus_Jakarta_Sans'] text-white mb-6 flex items-center gap-2">
             <i class="ri-list-check-2 text-blue-400"></i> Detail Transaksi Terakhir
         </h2>
@@ -198,6 +198,7 @@
 </div>
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script>
     function applyPeriodFilter(period) {
         window.location.href = "{{ route('admin.reports.sales') }}?period=" + period;
@@ -217,13 +218,7 @@
                 fontFamily: 'Nunito, sans-serif',
                 toolbar: { show: false },
                 background: 'transparent',
-                animations: {
-                    enabled: true,
-                    easing: 'easeinout',
-                    speed: 800,
-                    animateGradually: { enabled: true, delay: 150 },
-                    dynamicAnimation: { enabled: true, speed: 350 }
-                }
+                animations: { enabled: false }
             },
             colors: ['#f59e0b'], // Amber 500
             fill: {
@@ -283,7 +278,7 @@
                 fontFamily: 'Nunito, sans-serif',
                 toolbar: { show: false },
                 background: 'transparent',
-                animations: { enabled: true, easing: 'easeinout', speed: 800 }
+                animations: { enabled: false }
             },
             plotOptions: {
                 bar: {

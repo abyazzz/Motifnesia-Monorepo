@@ -8,6 +8,18 @@ Daftar ini diambil dari `php artisan route:list --json` dengan config/route cach
 - Query memakai parameter pada aksi. Form JSON dikirim melalui Content-Type JSON dan unggahan menggunakan multipart. Request mengikuti aturan validasi di bawah serta business check dalam aksi. Route model binding/lookup dapat memberi 404. Validasi Laravel atau redirect dengan error menjadi 422. Body aksi sukses biasanya 200, sedangkan status eksplisit dan variasi dinyatakan per endpoint. Branch helper dan error framework perlu uji kontrak.
 - Envelope halaman mencakup `page`, `data`, `viewer`. `Page` menormalisasi record, collection dan pagination. Respons redirect diubah middleware selama diproses. Preview broadcast dan draft checkout memakai cache workflow per token dan lock. Bukti privat dan ekspor dikirim sebagai berkas.
 
+### Pembayaran Midtrans Sandbox
+
+| Method dan path relatif | Akses dan hasil |
+| --- | --- |
+| `GET /checkout/midtrans` | Bearer customer. Mengembalikan data checkout dengan Mandiri Bill Payment dan QRIS. |
+| `POST /checkout/midtrans` | Bearer customer. Validasi seperti API-071 dengan metode terbatas pada dua kanal Midtrans. Membuat pesanan dan mereservasi stok. |
+| `POST /payment/midtrans/start` | Bearer customer pemilik pesanan. Terima `order_id` dan kembalikan `snap_token` dari Midtrans. |
+| `POST /payment/midtrans/status` | Bearer customer pemilik pesanan. Terima `order_id`, selaraskan transaksi dan kembalikan `payment_status` terkonfirmasi Server. |
+| `POST /payments/midtrans/notification` | Tanda tangan notifikasi Midtrans. Hasil diperiksa ulang lewat Get Status. Setelah settlement, Server mencatat status pembayaran dan pesanan serta mengirim notifikasi customer. |
+
+Kontrak ini mendukung UC-16 dan UC-20–23. Pesanan Midtrans memakai tenggat sejak checkout. Status pembayaran Midtrans bersifat baca bagi Finance. [Detail kontrak dan kompatibilitas](../../../../Motifnesia-Server/API-V1.md#checkout)
+
 ### Indeks endpoint v1
 
 | ID | Method dan path relatif | Aksi | Akses awal | UC terkait |
@@ -53,22 +65,18 @@ Daftar ini diambil dari `php artisan route:list --json` dengan config/route cach
 | [API-039](#api-039) | `POST /admin/products/{id}/update` | [AdminProductController::update](../../../../Motifnesia-Server/app/Http/Controllers/Admin/AdminProductController.php#L129) | Bearer v1 · admin · is-owner | UC-13 |
 | [API-040](#api-040) | `GET /admin/returns` | [ReturnController::index](../../../../Motifnesia-Server/app/Http/Controllers/Admin/ReturnController.php#L25) | Bearer v1 · admin · is-kasir | UC-41 |
 | [API-041](#api-041) | `DELETE /admin/returns/{id}` | [ReturnController::destroy](../../../../Motifnesia-Server/app/Http/Controllers/Admin/ReturnController.php#L111) | Bearer v1 · admin · is-kasir | Pendukung aktual atau alur lama |
-| [API-042](#api-042) | `POST /admin/returns/{id}/update-status` | [ReturnController::updateStatus](../../../../Motifnesia-Server/app/Http/Controllers/Admin/ReturnController.php#L58) | Bearer v1 · admin · is-kasir | UC-41, UC-42, UC-43, UC-44, UC-45 |
-| [API-043](#api-043) | `GET /admin/returns/{return}/proof/{kind}` | [ProofController::adminReturn](../../../../Motifnesia-Server/app/Http/Controllers/ProofController.php#L28) | Bearer v1 · admin · is-kasir | UC-41 |
+| [API-042](#api-042) | `POST /admin/returns/{id}/update-status` | [ReturnController::review](../../../../Motifnesia-Server/app/Http/Controllers/Admin/ReturnController.php#L58) | Bearer v1 · admin · is-kasir | UC-41, UC-43 |
+| [API-043](#api-043) | `GET /admin/returns/{return}/proof/{kind}/{photo?}` | [ProofController::adminReturn](../../../../Motifnesia-Server/app/Http/Controllers/ProofController.php#L28) | Bearer v1 · admin · is-kasir, is-gudang, is-finance sesuai jenis bukti | UC-41, UC-42, UC-45 |
 | [API-044](#api-044) | `GET /admin/sales-report` | [ReportController::index](../../../../Motifnesia-Server/app/Http/Controllers/Admin/ReportController.php#L22) | Bearer v1 · admin · is-finance | UC-62 |
 | [API-045](#api-045) | `GET /admin/sales-report/export` | [ReportController::export](../../../../Motifnesia-Server/app/Http/Controllers/Admin/ReportController.php#L160) | Bearer v1 · admin · is-finance | UC-62 |
 | [API-046](#api-046) | `GET /admin/stock-opname` | [StockOpnameController::index](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockOpnameController.php#L15) | Bearer v1 · admin · is-gudang | UC-36, UC-37, UC-63 |
 | [API-047](#api-047) | `POST /admin/stock-opname/adjust` | [StockOpnameController::adjust](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockOpnameController.php#L27) | Bearer v1 · admin · is-gudang | UC-36, UC-37 |
-| [API-048](#api-048) | `GET /admin/stock-procurements` | [StockProcurementController::index](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php#L17) | Bearer v1 · admin · is-gudang | UC-29, UC-31, UC-64 |
-| [API-049](#api-049) | `POST /admin/stock-procurements` | [StockProcurementController::store](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php#L63) | Bearer v1 · admin · is-gudang | UC-29 |
-| [API-050](#api-050) | `GET /admin/stock-procurements/create` | [StockProcurementController::create](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php#L45) | Bearer v1 · admin · is-gudang | UC-29 |
-| [API-051](#api-051) | `GET /admin/stock-procurements/{stockProcurement}` | [StockProcurementController::show](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php#L104) | Bearer v1 · admin · is-gudang | UC-29, UC-31, UC-32, UC-33, UC-64 |
-| [API-052](#api-052) | `POST /admin/stock-procurements/{stockProcurement}/apply-stock` | [StockProcurementController::applyStock](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php#L135) | Bearer v1 · admin · is-gudang | UC-31, UC-33, UC-35 |
-| [API-053](#api-053) | `POST /admin/stock-procurements/{stockProcurement}/confirm-arrived` | [StockProcurementController::confirmArrived](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php#L118) | Bearer v1 · admin · is-gudang | UC-31, UC-33 |
-| [API-054](#api-054) | `GET /admin/suppliers` | [SupplierController::index](../../../../Motifnesia-Server/app/Http/Controllers/Admin/SupplierController.php#L18) | Bearer v1 · admin · is-owner | UC-28 |
-| [API-055](#api-055) | `POST /admin/suppliers` | [SupplierController::store](../../../../Motifnesia-Server/app/Http/Controllers/Admin/SupplierController.php#L34) | Bearer v1 · admin · is-owner | UC-28 |
-| [API-056](#api-056) | `PUT /admin/suppliers/{supplier}` | [SupplierController::update](../../../../Motifnesia-Server/app/Http/Controllers/Admin/SupplierController.php#L52) | Bearer v1 · admin · is-owner | UC-28 |
-| [API-057](#api-057) | `DELETE /admin/suppliers/{supplier}` | [SupplierController::destroy](../../../../Motifnesia-Server/app/Http/Controllers/Admin/SupplierController.php#L69) | Bearer v1 · admin · is-owner | UC-28 |
+| [API-048](#api-048) | `GET /admin/stock-procurements` | [StockProcurementController::index](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php) | Bearer v1 · admin · is-gudang | UC-29, UC-31, UC-64 |
+| [API-049](#api-049) | `POST /admin/stock-procurements` | [StockProcurementController::store](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php) | Bearer v1 · admin · is-gudang | UC-29 |
+| [API-050](#api-050) | `GET /admin/stock-procurements/create` | [StockProcurementController::create](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php) | Bearer v1 · admin · is-gudang | UC-29 |
+| [API-051](#api-051) | `GET /admin/stock-procurements/{stockProcurement}` | [StockProcurementController::show](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php) | Bearer v1 · admin · is-gudang | UC-29, UC-31, UC-32, UC-33, UC-64 |
+| [API-052](#api-052) | `POST /admin/stock-procurements/{stockProcurement}/apply-stock` | [StockProcurementController::applyStock](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php) | Bearer v1 · admin · is-gudang | UC-31, UC-33, UC-35 |
+| [API-053](#api-053) | `POST /admin/stock-procurements/{stockProcurement}/confirm-arrived` | [StockProcurementController::confirmArrived](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php) | Bearer v1 · admin · is-gudang | UC-31, UC-33 |
 | [API-058](#api-058) | `GET /admin/warehouse` | [WarehouseController::index](../../../../Motifnesia-Server/app/Http/Controllers/Admin/WarehouseController.php#L13) | Bearer v1 · admin · is-gudang | UC-34, UC-35, UC-38, UC-63 |
 | [API-059](#api-059) | `GET /cart` | [ShoppingCardController::index](../../../../Motifnesia-Server/app/Http/Controllers/Customer/ShoppingCardController.php#L20) | Bearer v1 · customer | UC-14 |
 | [API-060](#api-060) | `POST /cart/add` | [ShoppingCardController::add](../../../../Motifnesia-Server/app/Http/Controllers/Customer/ShoppingCardController.php#L45) | Bearer v1 · customer | UC-14 |
@@ -122,13 +130,15 @@ Daftar ini diambil dari `php artisan route:list --json` dengan config/route cach
 | [API-108](#api-108) | `GET /returns/create/{orderItemId}` | [ReturnController::create](../../../../Motifnesia-Server/app/Http/Controllers/Customer/ReturnController.php#L20) | Bearer v1 · customer | UC-39 |
 | [API-109](#api-109) | `PATCH /returns/{id}/cancel` | [ReturnController::cancel](../../../../Motifnesia-Server/app/Http/Controllers/Customer/ReturnController.php#L124) | Bearer v1 · customer | Pendukung aktual atau alur lama |
 | [API-110](#api-110) | `POST /returns/{id}/courier-proof` | [ReturnController::submitCourierProof](../../../../Motifnesia-Server/app/Http/Controllers/Customer/ReturnController.php#L146) | Bearer v1 · customer | UC-42 |
-| [API-111](#api-111) | `GET /returns/{return}/proof/{kind}` | [ProofController::customerReturn](../../../../Motifnesia-Server/app/Http/Controllers/ProofController.php#L21) | Bearer v1 · customer | UC-40 |
+| [API-111](#api-111) | `GET /returns/{return}/proof/{kind}/{photo?}` | [ProofController::customerReturn](../../../../Motifnesia-Server/app/Http/Controllers/ProofController.php#L21) | Bearer v1 · customer | UC-40 |
 | [API-112](#api-112) | `GET /search/live` | [CustomerProductController::liveSearch](../../../../Motifnesia-Server/app/Http/Controllers/Customer/CustomerProductController.php#L135) | Publik · bearer opsional | UC-10 |
 | [API-113](#api-113) | `GET /supplier/procurements` | [ProcurementController::index](../../../../Motifnesia-Server/app/Http/Controllers/Supplier/ProcurementController.php#L13) | Bearer v1 · supplier | UC-32 |
 | [API-114](#api-114) | `GET /supplier/procurements/{procurement}` | [ProcurementController::show](../../../../Motifnesia-Server/app/Http/Controllers/Supplier/ProcurementController.php#L29) | Bearer v1 · supplier | UC-32 |
-| [API-115](#api-115) | `POST /supplier/procurements/{procurement}/status` | [ProcurementController::updateStatus](../../../../Motifnesia-Server/app/Http/Controllers/Supplier/ProcurementController.php#L43) | Bearer v1 · supplier | UC-32 |
 | [API-116](#api-116) | `GET /transaction/success/{orderId}` | [PaymentController::success](../../../../Motifnesia-Server/app/Http/Controllers/Customer/PaymentController.php#L100) | Bearer v1 · customer | UC-18, UC-23, UC-26 |
 | [API-117](#api-117) | `GET /viewer` | [WebAuthController::viewer](../../../../Motifnesia-Server/app/Http/Controllers/Api/WebAuthController.php#L49) | Publik · bearer opsional | UC-01 |
+| [API-118](#api-118) | `POST /admin/stock-procurements/{stockProcurement}/status` | [StockProcurementController::updateStatus](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php) | Bearer v1 · admin · is-gudang | UC-31, UC-32, UC-33 |
+| [API-119](#api-119) | `GET /admin/stock-procurements/{stockProcurement}/purchase-order` | [StockProcurementController::download](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php) | Bearer v1 · admin · is-gudang | UC-30 |
+| [API-120](#api-120) | `POST /admin/stock-opname/adjust-all` | [StockOpnameController::adjustAll](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockOpnameController.php) | Bearer v1 · admin · is-gudang | UC-36, UC-37 |
 
 ### API-001
 
@@ -617,9 +627,9 @@ Parameter path. `order`.
 `GET /api/v1/admin/product-management`
 
 - Aksi dan bukti. [AdminProductController::manage](../../../../Motifnesia-Server/app/Http/Controllers/Admin/AdminProductController.php#L113)
-- Akses. Bearer v1 · admin · is-kasir. Ketentuan objek dan pembatas data mengikuti aksi.
+- Akses. Bearer v1 · admin · is-gudang. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-13 · KF-01.
-- Respons. Envelope `page`, `data`, `viewer` untuk `admin.pages.productManagement`.
+- Respons. Envelope `page`, `data`, `viewer` untuk `admin.pages.productManagement`. Setiap produk menyertakan `photos` dengan pasangan `id` dan `url` dalam urutan foto utama lalu foto tambahan.
 - Status. 200 umum; aturan bersama berlaku.
 
 **Request dan aturan validasi yang terbaca**
@@ -677,27 +687,24 @@ Parameter path. `id`.
 `GET|POST /api/v1/admin/products/create`
 
 - Aksi dan bukti. [AdminProductController::createOrStore](../../../../Motifnesia-Server/app/Http/Controllers/Admin/AdminProductController.php#L30)
-- Akses. Bearer v1 · admin · is-owner. Ketentuan objek dan pembatas data mengikuti aksi.
+- Akses. Bearer v1 · admin · is-gudang. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-12 · KF-01.
 - Respons. Envelope `page`, `data`, `viewer` untuk `admin.pages.addProduct`. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
 - Status. 200 umum; aturan bersama berlaku.
 
 **Request dan aturan validasi yang terbaca**
 
-Pembacaan input di controller. `hasFile('image')`, `file('image')`, `boolean('notify_members')`.
+Multipart `images[]` berisi 1–5 file. Untuk client lama, `image` menerima satu file sebagai alternatif. Format JPEG, PNG, GIF, atau WebP dengan ukuran maksimal 2 MB per foto. Entri pertama menjadi foto utama. Web mengirim stok awal sebagai `variant_stocks[pendek][S]` sampai `variant_stocks[panjang][XL]`. Server mengisi saldo awal jual dan fisik untuk tiap varian. `stock`, `size_stocks`, `ukuran`, dan `jenis_lengan` lama bisa mengisi satu tipe lengan.
 
-```php
-['name' => 'required|string|max:255', 'description' => 'required|string', 'price' => 'required|numeric|min:0', 'category' => 'required|string', 'stock' => 'required|integer|min:0', 'size_stocks' => 'nullable|array', 'size_stocks.*' => 'nullable|integer|min:0', 'material' => 'required|string', 'process' => 'required|string', 'sku' => 'required|string|unique:produk,sku', 'tags' => 'required|string', 'ukuran' => 'required|string', 'jenis_lengan' => 'required|string', 'diskon_persen' => 'required|integer|min:0|max:100', 'image' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048', 'notify_members' => 'nullable|boolean', 'filosofi_motif' => 'nullable|string']
-```
 
 ### API-038
 
 `POST /api/v1/admin/products/{id}/delete`
 
 - Aksi dan bukti. [AdminProductController::destroy](../../../../Motifnesia-Server/app/Http/Controllers/Admin/AdminProductController.php#L193)
-- Akses. Bearer v1 · admin · is-owner. Ketentuan objek dan pembatas data mengikuti aksi.
+- Akses. Bearer v1 · admin · is-gudang. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-13 · KF-01.
-- Respons. Key JSON terlihat pada cabang respons. `success, message`.
+- Respons. Key JSON terlihat pada cabang respons. `success, message`. Menyembunyikan produk dari katalog dengan arsip dan mempertahankan relasi foto serta pesanan.
 - Status. 200 umum; aturan bersama berlaku.
 
 **Request dan aturan validasi yang terbaca**
@@ -709,7 +716,7 @@ Parameter path. `id`.
 `POST /api/v1/admin/products/{id}/update`
 
 - Aksi dan bukti. [AdminProductController::update](../../../../Motifnesia-Server/app/Http/Controllers/Admin/AdminProductController.php#L129)
-- Akses. Bearer v1 · admin · is-owner. Ketentuan objek dan pembatas data mengikuti aksi.
+- Akses. Bearer v1 · admin · is-gudang. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-13 · KF-01.
 - Respons. Key JSON terlihat pada cabang respons. `success, message`.
 - Status. 200 umum; aturan bersama berlaku.
@@ -718,7 +725,7 @@ Parameter path. `id`.
 
 Parameter path. `id`.
 
-Pembacaan input di controller. `hasFile('image')`, `file('image')`, `boolean('notify_members')`.
+Kirim `images[]` untuk foto tambahan, `replace_images[photo_id]` untuk mengganti file tertentu, dan `remove_photo_ids[]` untuk menghapus foto. ID foto harus milik produk tersebut. Setelah semua perubahan diterapkan harus tersisa 1–5 foto. `image` dari client lama mengganti foto utama atau mengisi galeri kosong. Upload mengikuti batas pada API-037. Koreksi saldo varian memakai Stock Opname. Perubahan tidak valid mengembalikan 422.
 
 Form Request. [UpdateProductRequest](../../../../Motifnesia-Server/app/Http/Requests/UpdateProductRequest.php).
 
@@ -726,61 +733,25 @@ Form Request. [UpdateProductRequest](../../../../Motifnesia-Server/app/Http/Requ
 
 `GET /api/v1/admin/returns`
 
-- Aksi dan bukti. [ReturnController::index](../../../../Motifnesia-Server/app/Http/Controllers/Admin/ReturnController.php#L25)
-- Akses. Bearer v1 · admin · is-kasir. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-41 · KF-08.
-- Respons. Envelope `page`, `data`, `viewer` untuk `admin.pages.returnManagement`.
-- Status. 200 umum; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Pembacaan input di controller. `get('status')`.
+Kasir dan Owner melihat pengajuan, filter status, foto, dan stok sistem varian asli. [Kontrak workflow retur](../../../../Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund)
 
 ### API-041
 
 `DELETE /api/v1/admin/returns/{id}`
 
-- Aksi dan bukti. [ReturnController::destroy](../../../../Motifnesia-Server/app/Http/Controllers/Admin/ReturnController.php#L111)
-- Akses. Bearer v1 · admin · is-kasir. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. Aksi pendukung aktual atau alur lama · —.
-- Respons. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
-- Status. 200 umum; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Parameter path. `id`.
+Mengembalikan 405 setelah pemeriksaan izin Kasir. Retur yang ditolak tetap tersimpan di riwayat. [Kontrak workflow retur](../../../../Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund)
 
 ### API-042
 
 `POST /api/v1/admin/returns/{id}/update-status`
 
-- Aksi dan bukti. [ReturnController::updateStatus](../../../../Motifnesia-Server/app/Http/Controllers/Admin/ReturnController.php#L58)
-- Akses. Bearer v1 · admin · is-kasir. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-41, UC-42, UC-43, UC-44, UC-45 · KF-03, KF-08, KF-16.
-- Respons. Key JSON terlihat pada cabang respons. `success, message`.
-- Status. 200 umum; 422 eksplisit; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Parameter path. `id`.
-
-```php
-['status' => 'required|in:Pending,Disetujui,Ditolak,Diproses,Selesai', 'admin_note' => 'nullable|string|max:500']
-```
+Kasir mengirim decision approve, offer, atau reject dan admin_note opsional. Bentuk lama Disetujui dan Ditolak juga diterima. [Kontrak workflow retur](../../../../Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund)
 
 ### API-043
 
-`GET /api/v1/admin/returns/{return}/proof/{kind}`
+`GET /api/v1/admin/returns/{return}/proof/{kind}/{photo?}`
 
-- Aksi dan bukti. [ProofController::adminReturn](../../../../Motifnesia-Server/app/Http/Controllers/ProofController.php#L28)
-- Akses. Bearer v1 · admin · is-kasir. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-41 · KF-08.
-- Respons. Berkas bukti privat dengan jenis gambar dibatasi dan kontrol akses.
-- Status. 200 umum; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Parameter path. `return`, `kind`.
+Akses gambar privat mengikuti peran Kasir, Gudang, dan Finance serta tahap retur. [Kontrak workflow retur](../../../../Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund)
 
 ### API-044
 
@@ -818,6 +789,7 @@ Pembacaan input di controller. `get('period')`.
 - Akses. Bearer v1 · admin · is-gudang. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-36, UC-37, UC-63 · KF-03.
 - Respons. Envelope `page`, `data`, `viewer` untuk `admin.pages.stockOpname.index`.
+- Data `hasAdjustments` menunjukkan apakah saldo jual pada suatu varian aktif perlu dikoreksi.
 - Status. 200 umum; aturan bersama berlaku.
 
 **Request dan aturan validasi yang terbaca**
@@ -837,14 +809,16 @@ Input melalui konteks route, sesi, token, atau delegasi pada aksi. Tidak ada fie
 **Request dan aturan validasi yang terbaca**
 
 ```php
-['produk_id' => 'required|exists:produk,id', 'ukuran' => 'required|in:S,M,L,XL', 'note' => 'nullable|string|max:1000']
+['produk_id' => 'required|exists:produk,id', 'ukuran' => 'required|in:S,M,L,XL', 'jenis_lengan' => 'nullable|in:pendek,panjang', 'note' => 'nullable|string|max:1000']
 ```
+
+Penyesuaian mencatat stok sistem akhir sebesar `max(0, stok fisik - qty dipesan)` untuk kombinasi lengan dan ukuran. Server meminta jenis lengan jika ukuran memiliki dua varian. Percobaan ulang dengan saldo sama tidak menambah catatan.
 
 ### API-048
 
 `GET /api/v1/admin/stock-procurements`
 
-- Aksi dan bukti. [StockProcurementController::index](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php#L17)
+- Aksi dan bukti. [StockProcurementController::index](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php)
 - Akses. Bearer v1 · admin · is-gudang. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-29, UC-31, UC-64 · KF-09.
 - Respons. Envelope `page`, `data`, `viewer` untuk `admin.pages.stockProcurements.index`.
@@ -852,13 +826,13 @@ Input melalui konteks route, sesi, token, atau delegasi pada aksi. Tidak ada fie
 
 **Request dan aturan validasi yang terbaca**
 
-Pembacaan input di controller. `get('status')`.
+Data memuat daftar pengadaan, total qty per pengadaan dan `manualStatuses` untuk dropdown Web. Filter `status` dan ringkasan lama tetap tersedia di respons API.
 
 ### API-049
 
 `POST /api/v1/admin/stock-procurements`
 
-- Aksi dan bukti. [StockProcurementController::store](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php#L63)
+- Aksi dan bukti. [StockProcurementController::store](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php)
 - Akses. Bearer v1 · admin · is-gudang. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-29 · KF-09.
 - Respons. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
@@ -866,15 +840,13 @@ Pembacaan input di controller. `get('status')`.
 
 **Request dan aturan validasi yang terbaca**
 
-```php
-['supplier_id' => 'required|exists:suppliers,id', 'note' => 'nullable|string|max:1000', 'items' => 'required|array', 'items.*.qty_s' => 'nullable|integer|min:0', 'items.*.qty_m' => 'nullable|integer|min:0', 'items.*.qty_l' => 'nullable|integer|min:0', 'items.*.qty_xl' => 'nullable|integer|min:0']
-```
+Kirim qty sebagai `items[produk_id][pendek][qty_s]` sampai `items[produk_id][panjang][qty_xl]`, dengan bilangan bulat 0 sampai 1.000.000 per varian. Client lama dapat mengirim qty tanpa jenis lengan ketika produk hanya memiliki satu tipe lengan. Minimal satu qty positif untuk produk aktif. `note` opsional, maksimal 1.000 karakter. Pengadaan dibuat dengan status `pending` dan tanpa Supplier. API mengembalikan path detail. Client Web membuka daftar setelah membuat pengadaan.
 
 ### API-050
 
 `GET /api/v1/admin/stock-procurements/create`
 
-- Aksi dan bukti. [StockProcurementController::create](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php#L45)
+- Aksi dan bukti. [StockProcurementController::create](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php)
 - Akses. Bearer v1 · admin · is-gudang. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-29 · KF-09.
 - Respons. Envelope `page`, `data`, `viewer` untuk `admin.pages.stockProcurements.create`.
@@ -882,13 +854,13 @@ Pembacaan input di controller. `get('status')`.
 
 **Request dan aturan validasi yang terbaca**
 
-Input melalui konteks route, sesi, token, atau delegasi pada aksi. Tidak ada field input eksplisit yang terdeteksi pada metode ini.
+Payload halaman memuat produk aktif, tipe lengan pendek dan panjang, serta ukuran S, M, L, XL.
 
 ### API-051
 
 `GET /api/v1/admin/stock-procurements/{stockProcurement}`
 
-- Aksi dan bukti. [StockProcurementController::show](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php#L104)
+- Aksi dan bukti. [StockProcurementController::show](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php)
 - Akses. Bearer v1 · admin · is-gudang. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-29, UC-31, UC-32, UC-33, UC-64 · KF-03, KF-09.
 - Respons. Envelope `page`, `data`, `viewer` untuk `admin.pages.stockProcurements.show`.
@@ -896,13 +868,13 @@ Input melalui konteks route, sesi, token, atau delegasi pada aksi. Tidak ada fie
 
 **Request dan aturan validasi yang terbaca**
 
-Parameter path. `stockProcurement`.
+Parameter path. `stockProcurement`. Detail menampilkan qty dan catatan. Aksi PDF ada di daftar pengadaan Web.
 
 ### API-052
 
 `POST /api/v1/admin/stock-procurements/{stockProcurement}/apply-stock`
 
-- Aksi dan bukti. [StockProcurementController::applyStock](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php#L135)
+- Aksi dan bukti. [StockProcurementController::applyStock](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php)
 - Akses. Bearer v1 · admin · is-gudang. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-31, UC-33, UC-35 · KF-03, KF-09.
 - Respons. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
@@ -910,13 +882,13 @@ Parameter path. `stockProcurement`.
 
 **Request dan aturan validasi yang terbaca**
 
-Parameter path. `stockProcurement`.
+Status harus `arrived`. Server menerapkan seluruh qty per jenis lengan dan ukuran ke `warehouse_stocks` dan mencatat mutasi serta waktu penerapan. Stok jual berubah melalui Stock Opname. Pengulangan terhadap pengadaan yang sudah diterapkan tidak menambah stok.
 
 ### API-053
 
 `POST /api/v1/admin/stock-procurements/{stockProcurement}/confirm-arrived`
 
-- Aksi dan bukti. [StockProcurementController::confirmArrived](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php#L118)
+- Aksi dan bukti. [StockProcurementController::confirmArrived](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php)
 - Akses. Bearer v1 · admin · is-gudang. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-31, UC-33 · KF-03, KF-09.
 - Respons. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
@@ -924,63 +896,31 @@ Parameter path. `stockProcurement`.
 
 **Request dan aturan validasi yang terbaca**
 
-Parameter path. `stockProcurement`.
+Route lama untuk mencatat status `arrived`. Aturan transisi mengikuti [API-118](#api-118).
 
 ### API-054
 
 `GET /api/v1/admin/suppliers`
 
-- Aksi dan bukti. [SupplierController::index](../../../../Motifnesia-Server/app/Http/Controllers/Admin/SupplierController.php#L18)
-- Akses. Bearer v1 · admin · is-owner. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-28 · KF-09.
-- Respons. Envelope `page`, `data`, `viewer` untuk `admin.pages.suppliers.index`.
-- Status. 200 umum; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Input melalui konteks route, sesi, token, atau delegasi pada aksi. Tidak ada field input eksplisit yang terdeteksi pada metode ini.
+Route lama. Pengelolaan data Supplier dinonaktifkan sesuai D-09.
 
 ### API-055
 
 `POST /api/v1/admin/suppliers`
 
-- Aksi dan bukti. [SupplierController::store](../../../../Motifnesia-Server/app/Http/Controllers/Admin/SupplierController.php#L34)
-- Akses. Bearer v1 · admin · is-owner. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-28 · KF-09.
-- Respons. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
-- Status. 200 umum; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Input melalui konteks route, sesi, token, atau delegasi pada aksi. Tidak ada field input eksplisit yang terdeteksi pada metode ini.
+Route lama. Pengelolaan data Supplier dinonaktifkan sesuai D-09.
 
 ### API-056
 
 `PUT /api/v1/admin/suppliers/{supplier}`
 
-- Aksi dan bukti. [SupplierController::update](../../../../Motifnesia-Server/app/Http/Controllers/Admin/SupplierController.php#L52)
-- Akses. Bearer v1 · admin · is-owner. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-28 · KF-09.
-- Respons. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
-- Status. 200 umum; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Parameter path. `supplier`.
+Route lama. Pengelolaan data Supplier dinonaktifkan sesuai D-09.
 
 ### API-057
 
 `DELETE /api/v1/admin/suppliers/{supplier}`
 
-- Aksi dan bukti. [SupplierController::destroy](../../../../Motifnesia-Server/app/Http/Controllers/Admin/SupplierController.php#L69)
-- Akses. Bearer v1 · admin · is-owner. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-28 · KF-09.
-- Respons. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
-- Status. 200 umum; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Parameter path. `supplier`.
+Route lama. Pengelolaan data Supplier dinonaktifkan sesuai D-09.
 
 ### API-058
 
@@ -1024,6 +964,8 @@ Input melalui konteks route, sesi, token, atau delegasi pada aksi. Tidak ada fie
 
 Form Request. [AddToCartRequest](../../../../Motifnesia-Server/app/Http/Requests/AddToCartRequest.php).
 
+Kirim `product_id`, `ukuran`, `jenis_lengan` (`pendek` atau `panjang`), dan `qty` opsional. Client lama dapat menghilangkan `jenis_lengan` jika ukuran hanya memiliki satu tipe lengan. Keranjang, checkout, dan pengiriman memakai tipe lengan yang tersimpan pada item. Detail produk mengembalikan `variant_stocks[jenis_lengan][ukuran]` untuk pemilihan varian. `size_stocks` tetap menyajikan agregat untuk client lama.
+
 ### API-061
 
 `POST /api/v1/cart/checkout`
@@ -1045,12 +987,12 @@ Pembacaan input di controller. `input('selected_items')`.
 - Aksi dan bukti. [ShoppingCardController::update](../../../../Motifnesia-Server/app/Http/Controllers/Customer/ShoppingCardController.php#L99)
 - Akses. Bearer v1 · customer. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-14 · KF-04.
-- Respons. Key JSON terlihat pada cabang respons. `success, message`.
+- Respons. `success, message` untuk jumlah dan `success, merged_cart_ids` untuk varian.
 - Status. 200 umum; 401, 404, 422 eksplisit; aturan bersama berlaku.
 
 **Request dan aturan validasi yang terbaca**
 
-Pembacaan input di controller. `input('cart_id')`, `input('qty')`.
+Kirim `cart_id` dengan `qty` atau dengan pasangan `jenis_lengan` dan `ukuran`. Varian identik digabung bila stok mencukupi jumlah keduanya.
 
 ### API-063
 
@@ -1167,7 +1109,7 @@ Pembacaan input di controller. `query('last_message_id')`.
 - Aksi dan bukti. [CheckOutController::index](../../../../Motifnesia-Server/app/Http/Controllers/Customer/CheckOutController.php#L23)
 - Akses. Bearer v1 · customer. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-16 · KF-03, KF-04, KF-05.
-- Respons. Envelope `page`, `data`, `viewer` untuk `customer.pages.checkOut`. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`. Key data halaman yang terlihat. `products`, `subtotalProduk`, `defaultAddress`, `metodePengiriman`, `metodePembayaran`, `memberVouchers`, `tierDiscount`, `tierDiscountPercent`, `user`.
+- Respons. Envelope `page`, `data`, `viewer` untuk `customer.pages.checkOut`. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`. Key data halaman yang terlihat. `products`, `subtotalProduk`, `defaultAddress`, `shippingAddresses`, `metodePengiriman`, `metodePembayaran`, `memberVouchers`, `tierDiscount`, `tierDiscountPercent`, `user`.
 - Status. 200 umum; aturan bersama berlaku.
 
 **Request dan aturan validasi yang terbaca**
@@ -1181,12 +1123,12 @@ Input melalui konteks route, sesi, token, atau delegasi pada aksi. Tidak ada fie
 - Aksi dan bukti. [CheckOutController::store](../../../../Motifnesia-Server/app/Http/Controllers/Customer/CheckOutController.php#L106)
 - Akses. Bearer v1 · customer. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-16 · KF-03, KF-04, KF-05.
-- Respons. Key JSON terlihat pada cabang respons. `success, message` · `success, message, redirect_url`.
-- Status. 200 umum; 400, 404, 422 eksplisit; aturan bersama berlaku.
+- Respons. Key JSON terlihat pada cabang respons. `success, message` · `success, message, order_id, redirect_url`.
+- Status. 200 umum; 400 dan 422 eksplisit; aturan bersama berlaku.
 
 **Request dan aturan validasi yang terbaca**
 
-Form Request. [CheckoutRequest](../../../../Motifnesia-Server/app/Http/Requests/CheckoutRequest.php).
+Pilih `address_id` milik pengguna. Field `alamat` masih diterima untuk kompatibilitas client lama. Konfirmasi membuat order `pending`, mereservasi stok, dan mengembalikan ID tersimpan. Tenggat checkout baru berlaku 23 jam 59 menit sejak pesanan dibuat. Pengulangan konfirmasi pada workflow yang sama memakai ID pesanan sebelumnya. Form Request. [CheckoutRequest](../../../../Motifnesia-Server/app/Http/Requests/CheckoutRequest.php).
 
 ### API-072
 
@@ -1471,12 +1413,12 @@ Parameter path. `order`.
 - Aksi dan bukti. [PaymentController::index](../../../../Motifnesia-Server/app/Http/Controllers/Customer/PaymentController.php#L21)
 - Akses. Bearer v1 · customer. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-16, UC-20, UC-23 · KF-03, KF-04, KF-05.
-- Respons. Envelope `page`, `data`, `viewer` untuk `customer.pages.payment`. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`. Key data halaman yang terlihat. `checkoutData`, `paymentDeadline`.
+- Respons. Envelope `page`, `data`, `viewer` untuk `customer.pages.payment`. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`. Data halaman mencakup `checkoutData`, `paymentDeadline`, `paymentOrder` dengan nomor, status dan item tersimpan, serta kesiapan Snap dan `clientKey` publik untuk pesanan Midtrans.
 - Status. 200 umum; aturan bersama berlaku.
 
 **Request dan aturan validasi yang terbaca**
 
-Input melalui konteks route, sesi, token, atau delegasi pada aksi. Tidak ada field input eksplisit yang terdeteksi pada metode ini.
+Query `order` memakai ID pesanan milik pengguna. Jika kosong, gunakan ID pesanan dari workflow checkout token.
 
 ### API-092
 
@@ -1490,7 +1432,7 @@ Input melalui konteks route, sesi, token, atau delegasi pada aksi. Tidak ada fie
 
 **Request dan aturan validasi yang terbaca**
 
-Pembacaan input di controller. `file('payment_proof')`.
+API kompatibilitas client lama. `payment_proof` dan `payment_number` dicatat ke pesanan manual `pending` milik pengguna dalam workflow yang belum kedaluwarsa. Status menjadi `waiting_verification`.
 
 ### API-093
 
@@ -1547,7 +1489,7 @@ Parameter path. `id`.
 - Aksi dan bukti. [CustomerProductController::show](../../../../Motifnesia-Server/app/Http/Controllers/Customer/CustomerProductController.php#L80)
 - Akses. Publik · bearer opsional. Ketentuan objek dan pembatas data mengikuti aksi.
 - Use Case / KF. UC-11, UC-50 · KF-01, KF-15.
-- Respons. Envelope `page`, `data`, `viewer` untuk `customer.pages.detailProduct`.
+- Respons. Envelope `page`, `data`, `viewer` untuk `customer.pages.detailProduct`. `data.product.photos` berisi pasangan `id` dan `url` dalam urutan foto utama lalu foto tambahan. `gambar` dan `gambar_url` tetap menunjuk foto utama untuk kompatibilitas.
 - Status. 200 umum; aturan bersama berlaku.
 
 **Request dan aturan validasi yang terbaca**
@@ -1702,95 +1644,37 @@ Pembacaan input di controller. `hasFile('profile_photo')`, `file('profile_photo'
 
 `GET /api/v1/returns`
 
-- Aksi dan bukti. [ReturnController::index](../../../../Motifnesia-Server/app/Http/Controllers/Customer/ReturnController.php#L109)
-- Akses. Bearer v1 · customer. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-40, UC-46 · KF-08.
-- Respons. Envelope `page`, `data`, `viewer` untuk `customer.pages.myReturns`.
-- Status. 200 umum; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Input melalui konteks route, sesi, token, atau delegasi pada aksi. Tidak ada field input eksplisit yang terdeteksi pada metode ini.
+Pelanggan melihat daftar retur miliknya, tahap, opsi penyelesaian, dan status refund. [Kontrak workflow retur](../../../../Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund)
 
 ### API-107
 
 `POST /api/v1/returns`
 
-- Aksi dan bukti. [ReturnController::store](../../../../Motifnesia-Server/app/Http/Controllers/Customer/ReturnController.php#L52)
-- Akses. Bearer v1 · customer. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-39 · KF-08.
-- Respons. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
-- Status. 200 umum; 403 eksplisit; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Pembacaan input di controller. `hasFile('photo_proof')`, `file('photo_proof')`.
-
-```php
-['order_item_id' => 'required|exists:order_items,id', 'reason' => 'required|in:Ukuran tidak sesuai,Barang rusak/cacat,Salah kirim produk,Tidak sesuai deskripsi,Berubah pikiran,Lainnya', 'description' => 'nullable|string|max:1000', 'photo_proof' => 'nullable|image|mimes:jpeg,png,jpg|max:2048', 'action_type' => 'required|in:Refund,Tukar Barang']
-```
+Pelanggan mengirim multipart order_item_id, reason, description opsional, dan 1–3 photos[] JPG atau PNG. [Kontrak workflow retur](../../../../Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund)
 
 ### API-108
 
 `GET /api/v1/returns/create/{orderItemId}`
 
-- Aksi dan bukti. [ReturnController::create](../../../../Motifnesia-Server/app/Http/Controllers/Customer/ReturnController.php#L20)
-- Akses. Bearer v1 · customer. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-39 · KF-08.
-- Respons. Envelope `page`, `data`, `viewer` untuk `customer.pages.returProduct`. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
-- Status. 200 umum; 403 eksplisit; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Parameter path. `orderItemId`.
+Server memeriksa kepemilikan, konfirmasi penerimaan tiga hari terakhir, serta pengajuan sebelumnya. [Kontrak workflow retur](../../../../Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund)
 
 ### API-109
 
 `PATCH /api/v1/returns/{id}/cancel`
 
-- Aksi dan bukti. [ReturnController::cancel](../../../../Motifnesia-Server/app/Http/Controllers/Customer/ReturnController.php#L124)
-- Akses. Bearer v1 · customer. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. Aksi pendukung aktual atau alur lama · —.
-- Respons. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
-- Status. 200 umum; 403 eksplisit; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Parameter path. `id`.
+Pelanggan dapat membatalkan saat pengajuan menunggu tinjauan pertama. [Kontrak workflow retur](../../../../Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund)
 
 ### API-110
 
 `POST /api/v1/returns/{id}/courier-proof`
 
-- Aksi dan bukti. [ReturnController::submitCourierProof](../../../../Motifnesia-Server/app/Http/Controllers/Customer/ReturnController.php#L146)
-- Akses. Bearer v1 · customer. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-42 · KF-03, KF-08.
-- Respons. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
-- Status. 200 umum; 403 eksplisit; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Parameter path. `id`.
-
-Pembacaan input di controller. `file('courier_photo')`.
-
-```php
-['courier_photo' => 'required|image|mimes:jpeg,png,jpg|max:4096', 'courier_note' => 'nullable|string|max:500']
-```
+Setelah persetujuan, pelanggan mengirim multipart courier_photo dan courier_note opsional. [Kontrak workflow retur](../../../../Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund)
 
 ### API-111
 
-`GET /api/v1/returns/{return}/proof/{kind}`
+`GET /api/v1/returns/{return}/proof/{kind}/{photo?}`
 
-- Aksi dan bukti. [ProofController::customerReturn](../../../../Motifnesia-Server/app/Http/Controllers/ProofController.php#L21)
-- Akses. Bearer v1 · customer. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-40 · KF-08.
-- Respons. Berkas bukti privat dengan jenis gambar dibatasi dan kontrol akses.
-- Status. 200 umum; 403 eksplisit; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Parameter path. `return`, `kind`.
+Akses gambar privat dibatasi kepada pelanggan pemilik retur. Nomor foto opsional tersedia untuk jenis return. [Kontrak workflow retur](../../../../Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund)
 
 ### API-112
 
@@ -1838,19 +1722,7 @@ Parameter path. `procurement`.
 
 `POST /api/v1/supplier/procurements/{procurement}/status`
 
-- Aksi dan bukti. [ProcurementController::updateStatus](../../../../Motifnesia-Server/app/Http/Controllers/Supplier/ProcurementController.php#L43)
-- Akses. Bearer v1 · supplier. Ketentuan objek dan pembatas data mengikuti aksi.
-- Use Case / KF. UC-32 · KF-09.
-- Respons. Redirect controller dinormalisasi menjadi `redirect`, `flash`, `errors`, `message`.
-- Status. 200 umum; 403 eksplisit; aturan bersama berlaku.
-
-**Request dan aturan validasi yang terbaca**
-
-Parameter path. `procurement`.
-
-```php
-['status' => 'required|in:approved,in_delivery']
-```
+Route lama. Gunakan pencatatan status oleh Gudang atau Owner pada [API-118](#api-118).
 
 ### API-116
 
@@ -1879,3 +1751,35 @@ Parameter path. `orderId`.
 **Request dan aturan validasi yang terbaca**
 
 Input melalui konteks route, sesi, token, atau delegasi pada aksi. Tidak ada field input eksplisit yang terdeteksi pada metode ini.
+
+### API-118
+
+`POST /api/v1/admin/stock-procurements/{stockProcurement}/status`
+
+- Akses. Bearer v1 · Admin Gudang atau Owner.
+- Use Case / KF. UC-31/32/33 · KF-09.
+- Request. Kirim `status` dengan kode `pending`, `approved`, `in_delivery`, atau `arrived`. Status bisa maju ketika berita dari Supplier diterima lewat kanal eksternal. Status dikunci setelah penerapan stok.
+- Respons. Redirect dan flash melalui respons JSON v1. Transisi mundur atau perubahan setelah penerapan menghasilkan 422 untuk pemanggil JSON. [StockProcurementController::updateStatus](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php)
+
+### API-119
+
+`GET /api/v1/admin/stock-procurements/{stockProcurement}/purchase-order`
+
+- Akses. Bearer v1 · Admin Gudang atau Owner.
+- Use Case / KF. UC-30 · KF-09.
+- Request. Tambahkan `?preview=1` untuk membuka PDF di browser.
+- Respons. Biner `application/pdf` dengan `Content-Disposition: inline` untuk preview dan `attachment` untuk unduhan. Kedua mode memakai generator PDF yang sama. Dokumen mencantumkan nomor, waktu WIB, produk, jenis lengan, qty S–XL, total, dan catatan. [StockProcurementController::download](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockProcurementController.php)
+
+### API-120
+
+`POST /api/v1/admin/stock-opname/adjust-all`
+
+- Akses. Bearer v1 · Admin Gudang atau Owner.
+- Use Case / KF. UC-36/37 · KF-03.
+- Request. Body kosong.
+- Respons. Redirect ke `/admin/stock-opname` melalui respons JSON v1 dan flash jumlah varian yang berubah.
+- Aturan. Satu transaksi menyesuaikan tiap kombinasi lengan dan ukuran produk aktif ke `max(0, stok fisik - qty dipesan)`. Setiap perubahan dicatat di riwayat opname dan mutasi. Pengulangan dengan saldo yang sudah sesuai tidak menambah catatan. [StockOpnameController::adjustAll](../../../../Motifnesia-Server/app/Http/Controllers/Admin/StockOpnameController.php)
+
+### Endpoint tahap 7
+
+[Kontrak workflow retur](../../../../Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund) mencakup pilihan pelanggan di `/returns/{id}/resolution`, pemeriksaan dan pengiriman pengganti di `/admin/return-inspections`, serta pencatatan transfer di `/admin/refunds`.

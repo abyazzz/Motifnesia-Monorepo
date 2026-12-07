@@ -24,7 +24,7 @@ class MembershipController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:is-owner'),
+            new Middleware('can:is-kasir'),
         ];
     }
 
@@ -48,6 +48,7 @@ class MembershipController extends Controller implements HasMiddleware
         ]);
 
         $member = User::findOrFail($id);
+        Gate::authorize('manage-customer-account', $member);
         $member->update([
             'is_member' => true,
             'membership_status' => $validated['membership_status'],
@@ -83,6 +84,7 @@ class MembershipController extends Controller implements HasMiddleware
         ]);
 
         $member = User::findOrFail($id);
+        Gate::authorize('manage-customer-account', $member);
         $delta = (int) $validated['points'];
         $description = $validated['description'] ?: 'Penyesuaian poin oleh admin';
 

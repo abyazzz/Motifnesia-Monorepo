@@ -71,10 +71,10 @@
                 </div>
 
                 <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-                    <form method="POST" action="{{ route('customer.favorites.addToCart', $favorite->id) }}" style="display:contents">@csrf<button type="submit" class="btn-magnetic"
+                    <a href="{{ route('customer.product.detail', $favorite->produk_id) }}" class="btn-magnetic"
                        style="padding:9px 20px;background:linear-gradient(135deg,#c9a84c,#a8832d);color:#111;font-size:.82rem;font-weight:700;border-radius:999px;text-decoration:none;white-space:nowrap;transition:opacity .2s;"
                        onmouseenter="this.style.opacity='.85';"
-                       onmouseleave="this.style.opacity='1';">+ Keranjang</button></form>
+                       onmouseleave="this.style.opacity='1';">Pilih Varian</a>
 
                     <form action="{{ route('customer.favorites.destroy', $favorite->id) }}" method="POST" style="display:inline;">
                         @csrf

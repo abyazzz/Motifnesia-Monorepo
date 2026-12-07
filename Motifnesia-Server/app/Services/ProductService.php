@@ -3,50 +3,12 @@
 namespace App\Services;
 
 use App\Models\Produk;
-use App\Models\ProductSizeStock;
 use App\Support\AssetUrl;
-use Illuminate\Http\UploadedFile;
+use App\Support\ProductVariant;
+use Illuminate\Validation\ValidationException;
 
 class ProductService
 {
-    /**
-     * Upload product image
-     * 
-     * @param UploadedFile $file
-     * @return string Path relatif gambar
-     */
-    public function uploadProductImage(UploadedFile $file): string
-    {
-        $filename = $file->hashName();
-
-        $destinationPath = public_path('assets/photoProduct');
-        
-        if (!file_exists($destinationPath)) {
-            mkdir($destinationPath, 0755, true);
-        }
-        
-        $file->move($destinationPath, $filename);
-        
-        return 'assets/photoProduct/' . $filename;
-    }
-    
-    /**
-     * Delete product image
-     * 
-     * @param string $imagePath
-     * @return bool
-     */
-    public function deleteProductImage(string $imagePath): bool
-    {
-        $fullPath = public_path($imagePath);
-        
-        if (file_exists($fullPath)) {
-            return @unlink($fullPath);
-        }
-        
-        return false;
-    }
-    
     /**
      * Calculate discounted price
      * 
@@ -67,10 +29,9 @@ class ProductService
      * Prepare product data untuk create/update
      * 
      * @param array $data
-     * @param string|null $imagePath
      * @return array
      */
-    public function prepareProductData(array $data, ?string $imagePath = null): array
+    public function prepareProductData(array $data): array
     {
         $hargaAsli = $data['price'];
         $diskonPersen = $data['diskon_persen'] ?? 0;
@@ -82,7 +43,6 @@ class ProductService
             'harga'         => $hargaAsli,
             'kategori'      => $data['category'],
             'gender'        => $this->normalizeGenderCategory($data['category'] ?? null),
-            'stok'          => $data['stock'],
             'material'      => $data['material'] ?? null,
             'proses'        => $data['process'] ?? null,
             'sku'           => $data['sku'] ?? null,
@@ -93,10 +53,6 @@ class ProductService
             'harga_diskon'  => $hargaDiskon,
             'filosofi_motif' => $data['filosofi_motif'] ?? null,
         ];
-        
-        if ($imagePath) {
-            $productData['gambar'] = $imagePath;
-        }
         
         return $productData;
     }
@@ -114,89 +70,82 @@ class ProductService
         return null;
     }
 
-    public function normalizeSizeStocks(array $data): array
+    public static function variantStockRules(): array
     {
-        $rawStocks = $data['size_stocks'] ?? [];
-        $sizes = ['S', 'M', 'L', 'XL'];
+        return [
+            'variant_stocks' => 'nullable|array:pendek,panjang',
+            'variant_stocks.*' => 'required|array:S,M,L,XL',
+            'variant_stocks.*.*' => 'nullable|integer|min:0|max:1000000',
+        ];
+    }
+
+    public function normalizeVariantStocks(array $data): array
+    {
+        if (! empty($data['variant_stocks'])) {
+            return array_map(fn (array $sizes) => array_map('intval', $sizes), $data['variant_stocks']);
+        }
+
+        $sleeve = ProductVariant::sleeve($data['jenis_lengan'] ?? null) ?? 'pendek';
+        $stocks = array_intersect_key($data['size_stocks'] ?? [], array_flip(ProductVariant::SIZES));
+        if ($stocks !== []) {
+            return [$sleeve => array_map('intval', $stocks)];
+        }
+
+        $sizes = array_values(array_intersect(
+            array_unique(array_map('trim', explode(',', strtoupper($data['ukuran'] ?? '')))),
+            ProductVariant::SIZES,
+        )) ?: ['M'];
+        $total = (int) ($data['stock'] ?? 0);
         $stocks = [];
-
-        foreach ($sizes as $size) {
-            $qty = isset($rawStocks[$size]) ? (int) $rawStocks[$size] : null;
-
-            if ($qty !== null && $qty > 0) {
-                $stocks[$size] = $qty;
-            }
+        foreach ($sizes as $index => $size) {
+            $stocks[$size] = intdiv($total, count($sizes)) + (int) ($index < $total % count($sizes));
         }
 
-        if ($stocks) {
-            return $stocks;
-        }
-
-        $legacySize = $data['ukuran'] ?? null;
-        $legacyStock = (int) ($data['stock'] ?? 0);
-
-        if ($legacySize && $legacyStock > 0) {
-            return [$legacySize => $legacyStock];
-        }
-
-        return [];
+        return [$sleeve => $stocks];
     }
 
-    public function syncSizeStocks(Produk $produk, array $stocks): void
+    public function initializeVariantStocks(Produk $product, array $stocks): void
     {
-        $keepSizes = [];
-
-        foreach ($stocks as $size => $qty) {
-            $qty = max(0, (int) $qty);
-            $keepSizes[] = $size;
-
-            ProductSizeStock::updateOrCreate(
-                ['produk_id' => $produk->id, 'ukuran' => $size],
-                [
-                    'sku' => $produk->sku ? $produk->sku . '-' . $size : null,
-                    'stok' => $qty,
-                ]
-            );
-
-            if (\Illuminate\Support\Facades\Schema::hasTable('warehouse_stocks')) {
-                \App\Models\WarehouseStock::updateOrCreate(
-                    ['produk_id' => $produk->id, 'ukuran' => $size],
-                    ['stok' => $qty]
-                );
+        foreach ($stocks as $sleeve => $sizes) {
+            foreach ($sizes as $size => $qty) {
+                $variant = ['jenis_lengan' => $sleeve, 'ukuran' => $size, 'stok' => $qty];
+                $product->sizeStocks()->create($variant + ['sku' => ProductVariant::sku($product->sku, $sleeve, $size)]);
+                $product->warehouseStocks()->create($variant);
             }
         }
-
-        if ($keepSizes) {
-            ProductSizeStock::where('produk_id', $produk->id)
-                ->whereNotIn('ukuran', $keepSizes)
-                ->delete();
-
-            if (\Illuminate\Support\Facades\Schema::hasTable('warehouse_stocks')) {
-                \App\Models\WarehouseStock::where('produk_id', $produk->id)
-                    ->whereNotIn('ukuran', $keepSizes)
-                    ->delete();
-            }
-        }
-
-        $totalStock = ProductSizeStock::where('produk_id', $produk->id)->sum('stok');
-
-        if ($totalStock > 0 || $keepSizes) {
-            $produk->forceFill([
-                'stok' => (int) $totalStock,
-                'ukuran' => implode(',', $keepSizes),
-            ])->save();
-        }
+        $product->unsetRelation('sizeStocks');
     }
 
-    public function stockForSize(Produk $produk, string $size): int
+    public function validateStockUnchanged(Produk $product, array $data): void
     {
-        $variant = ProductSizeStock::where('produk_id', $produk->id)
-            ->where('ukuran', $size)
-            ->first();
-
-        return $variant ? (int) $variant->stok : (int) $produk->stok;
+        $message = 'Ubah stok melalui pengadaan dan stock opname.';
+        if (isset($data['stock']) && (int) $data['stock'] !== $product->stok) {
+            throw ValidationException::withMessages(['stock' => $message]);
+        }
+        $totals = $product->totalsBySize();
+        foreach ($data['size_stocks'] ?? [] as $size => $qty) {
+            if ($qty !== null && (int) $qty !== ($totals[$size] ?? 0)) {
+                throw ValidationException::withMessages(['size_stocks.'.$size => $message]);
+            }
+        }
+        foreach ($data['variant_stocks'] ?? [] as $sleeve => $sizes) {
+            foreach ($sizes as $size => $qty) {
+                if ($qty !== null && (int) $qty !== $product->stockForSize($size, $sleeve)) {
+                    throw ValidationException::withMessages(['variant_stocks.'.$sleeve.'.'.$size => $message]);
+                }
+            }
+        }
     }
-    
+
+    public function updateVariantSkus(Produk $product): void
+    {
+        if ($product->wasChanged('sku')) {
+            foreach ($product->sizeStocks as $variant) {
+                $variant->update(['sku' => ProductVariant::sku($product->sku, $variant->jenis_lengan, $variant->ukuran)]);
+            }
+        }
+    }
+
     /**
      * Get product with calculated rating
      * 
@@ -208,10 +157,6 @@ class ProductService
         $avgRating = $product->reviews()
             ->where('moderation_status', 'approved')
             ->avg('rating') ?? 5.0;
-        $sizeStocks = $product->relationLoaded('sizeStocks')
-            ? $product->sizeStocks
-            : $product->sizeStocks()->get();
-        
         return [
             'id'            => $product->id,
             'nama'          => $product->nama_produk ?? '',
@@ -221,7 +166,8 @@ class ProductService
             'gambar'        => $product->gambar ?? '',
             'deskripsi'     => $product->deskripsi ?? '',
             'stok'          => $product->stok ?? 0,
-            'size_stocks'   => $sizeStocks->mapWithKeys(fn ($stock) => [$stock->ukuran => (int) $stock->stok])->all(),
+            'size_stocks'   => $product->totalsBySize(),
+            'variant_stocks' => $product->variant_stocks,
             'terjual'       => $product->terjual ?? 0,
             'rating'        => round($avgRating, 1),
             'gambar_url'    => AssetUrl::product($product->gambar),

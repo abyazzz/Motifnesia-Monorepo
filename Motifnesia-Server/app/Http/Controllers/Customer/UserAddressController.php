@@ -52,7 +52,8 @@ class UserAddressController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Alamat berhasil ditambahkan',
-            'address' => $address
+            'address' => $address,
+            'formatted_address' => $address->shippingLabel(),
         ]);
     }
 

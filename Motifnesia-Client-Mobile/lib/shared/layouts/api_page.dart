@@ -26,9 +26,10 @@ abstract class ApiPageState<T extends ApiPage> extends State<T> {
   MotifnesiaApi get api => session.api;
   Uri get uri => widget.arguments.uri;
   String get path => uri.path;
+  String get apiPath => path;
 
   Future<Json> _fetch() async {
-    final payload = await api.get(path, query: query);
+    final payload = await api.get(apiPath, query: query);
     if (mounted) session.updateViewer(payload['viewer']);
     final redirect = clientPath(payload['redirect']);
     if (redirect != null && redirect != '/' && redirect != path) {

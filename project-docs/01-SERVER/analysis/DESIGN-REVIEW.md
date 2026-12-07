@@ -42,7 +42,7 @@ Pemeriksaan AST membandingkan 101 class aplikasi dan 374 metode yang dideklarasi
 
 ## Class TARGET
 
-Delapan belas class adalah PROPOSED. Pisahkan tujuan dan mekanisme. Controller menerima permintaan dan membatasi akses, service mengoordinasikan aturan transaksi, adapter menutup perbedaan vendor, job dapat dipertimbangkan untuk pekerjaan asynchronous. Bentuk class belum disetujui. Reuse dan pengembangan class yang ada harus dievaluasi bersama tim.
+Review awal di bawah mencakup delapan belas class PROPOSED. [Audit 64 UC yang lebih baru](../design/CLASS-DIAGRAM/AUDIT-USE-CASE.md) menambahkan empat opsi class, memperbaiki keterlacakan serta mencatat konflik refund O-10; gunakan [rancangan terbaru](../design/CLASS-DIAGRAM/TARGET-DESIGN.md). Controller menerima permintaan dan membatasi akses, service mengoordinasikan aturan transaksi, adapter menutup perbedaan vendor, job dapat dipertimbangkan untuk pekerjaan asynchronous. Bentuk class belum disetujui. Reuse dan pengembangan class yang ada harus dievaluasi bersama tim.
 
 | Usulan | KF / UC | Class aktual yang perlu dievaluasi | Keputusan |
 | --- | --- | --- | --- |

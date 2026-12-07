@@ -24,9 +24,9 @@ Sumber data awal. [`GET /admin/product-management`](../../../01-SERVER/design/AP
 
 ### Tambah Produk
 
-**Route AS-IMPLEMENTED** `/admin/products/create` · **Aktor saat ini** Super Admin Owner. [addProduct.blade.php](../../../../Motifnesia-Client-Web/resources/views/admin/pages/addProduct.blade.php)
+**Route AS-IMPLEMENTED** `/admin/products/create` · **Aktor saat ini** Admin Gudang dan Super Admin Owner. [addProduct.blade.php](../../../../Motifnesia-Client-Web/resources/views/admin/pages/addProduct.blade.php)
 
-- Tujuan dan informasi. Form produk, harga, ukuran/stok dan foto.
+- Tujuan dan informasi. Form produk, harga, foto dan stok awal S–XL pada bagian Lengan Pendek dan Lengan Panjang.
 - Komponen. Form berlabel, ringkasan dan tindakan utama.
 - Aksi aktual. Isi form, unggah, simpan lalu kembali ke daftar.
 - Jejak target. [UC-12](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-12).
@@ -294,19 +294,7 @@ Sumber data awal. [`GET /admin/membership-broadcast`](../../../01-SERVER/design/
 
 ### Supplier
 
-**Route AS-IMPLEMENTED** `/admin/suppliers` · **Aktor saat ini** Super Admin Owner. [index.blade.php](../../../../Motifnesia-Client-Web/resources/views/admin/pages/suppliers/index.blade.php)
-
-- Tujuan dan informasi. Kontak supplier, status dan akun terkait.
-- Komponen. Kartu/ringkasan, header konteks, dan pesan status.
-- Aksi aktual. Tambah, edit, nonaktifkan supplier.
-- Jejak target. [UC-28](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-28).
-- Validasi dan keadaan kosong. Nama/kontak, status/akun sesuai rule server. Kosong beri opsi tambah.
-- Loading. Saat filter, submit atau mutasi AJAX berlangsung, tampilkan indikator dan pertahankan konteks halaman.
-- Error. Pisahkan validasi, akses/sesi ditolak, data hilang, dan kegagalan jaringan. Sajikan ulang tindakan hanya jika aman.
-- Responsivitas dan perilaku UI. Sidebar dan tabel pada layar lebar. Pada layar sempit gunakan tabel yang dapat digulir atau kartu dengan aksi berlabel.
-- Rancangan target. PROPOSED pertahankan data supplier bisnis tanpa login; Gudang/Owner mencatat konfirmasi yang diterima di luar sistem.
-
-Sumber data awal. [`GET /admin/suppliers`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-054). Aksi dan data pendukung. [`POST /admin/suppliers`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-055), [`PUT /admin/suppliers/{supplier}`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-056), [`DELETE /admin/suppliers/{supplier}`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-057).
+Route lama `/admin/suppliers` dinonaktifkan. Admin Gudang mencatat kabar dari Supplier pada daftar pengadaan. [UC-28 dan D-09](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-28)
 
 ## Halaman 37
 
@@ -314,17 +302,16 @@ Sumber data awal. [`GET /admin/suppliers`](../../../01-SERVER/design/API-DESIGN/
 
 **Route AS-IMPLEMENTED** `/admin/stock-procurements` · **Aktor saat ini** Super Admin Owner, Admin Gudang. [index.blade.php](../../../../Motifnesia-Client-Web/resources/views/admin/pages/stockProcurements/index.blade.php)
 
-- Tujuan dan informasi. Daftar pengadaan, jumlah item, status dan statistik.
-- Komponen. Daftar atau matriks, filter bila tersedia, dan aksi kontekstual.
-- Aksi aktual. Filter, buat, buka detail.
+- Tujuan dan informasi. Tabel berisi nomor urut, waktu pembuatan WIB, total qty, status, aksi, dan Dokumen PO.
+- Aksi aktual. Buat, buka detail, atau ubah status melalui dropdown Pending, Dikonfirmasi, Diantar, Diterima. Setelah Diterima, Terapkan ke Stok Gudang mencatat qty per jenis lengan dan ukuran satu kali.
+- Dokumen PO. Review PDF membuka dokumen asli di tab baru. Unduh PDF menyimpan berkas yang memakai generator yang sama.
 - Jejak target. [UC-29](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-29), [UC-31](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-31), [UC-64](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-64).
-- Validasi dan keadaan kosong. Status/gate. Kosong tawarkan reset filter atau buat sesuai izin.
-- Loading. Saat filter, submit atau mutasi AJAX berlangsung, tampilkan indikator dan pertahankan konteks halaman.
+- Validasi dan keadaan kosong. Server memvalidasi status dan izin. Tabel kosong memberi pilihan Buat Pengadaan.
 - Error. Pisahkan validasi, akses/sesi ditolak, data hilang, dan kegagalan jaringan. Sajikan ulang tindakan hanya jika aman.
 - Responsivitas dan perilaku UI. Sidebar dan tabel pada layar lebar. Pada layar sempit gunakan tabel yang dapat digulir atau kartu dengan aksi berlabel.
 - Rancangan target. Tambah akses laporan pengadaan serta jejak versi dan status PO.
 
-Sumber data awal. [`GET /admin/stock-procurements`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-048).
+Sumber data dan aksi. [Daftar](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-048) · [Pembaruan status](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-118) · [Penerapan stok](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-052) · [PDF PO](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-119)
 
 ## Halaman 38
 
@@ -332,17 +319,14 @@ Sumber data awal. [`GET /admin/stock-procurements`](../../../01-SERVER/design/AP
 
 **Route AS-IMPLEMENTED** `/admin/stock-procurements/create` · **Aktor saat ini** Super Admin Owner, Admin Gudang. [create.blade.php](../../../../Motifnesia-Client-Web/resources/views/admin/pages/stockProcurements/create.blade.php)
 
-- Tujuan dan informasi. Supplier, item produk, ukuran dan jumlah.
-- Komponen. Kartu/ringkasan, header konteks, dan pesan status.
-- Aksi aktual. Pilih supplier, pilih varian/qty, simpan.
+- Tujuan dan informasi. Daftar produk aktif dengan qty S–XL dan total tiap tipe lengan. Total pengadaan dan Catatan Pengadaan berada di bawah daftar.
+- Aksi aktual. Isi qty produk, tambahkan catatan jika perlu, lalu pilih Batal atau Buat Pengadaan. Pengadaan baru berstatus Pending dan muncul di daftar.
 - Jejak target. [UC-29](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-29), [UC-30](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-30).
-- Validasi dan keadaan kosong. Supplier aktif, item unik/qty sah. Kosong pemasok/produk tampilkan petunjuk mengisi data acuan.
-- Loading. Saat filter, submit atau mutasi AJAX berlangsung, tampilkan indikator dan pertahankan konteks halaman.
+- Validasi dan keadaan kosong. Minimal satu qty positif dari produk aktif untuk mengaktifkan Buat Pengadaan.
 - Error. Pisahkan validasi, akses/sesi ditolak, data hilang, dan kegagalan jaringan. Sajikan ulang tindakan hanya jika aman.
 - Responsivitas dan perilaku UI. Form satu kolom pada viewport sempit dengan label dan pesan per field. Jaga fokus setelah validasi.
-- Rancangan target. PROPOSED dukung metadata PO/biaya modal dan aksi hasilkan/unduh setelah tersimpan.
 
-Sumber data awal. [`GET /admin/stock-procurements/create`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-050). Aksi dan data pendukung. [`POST /admin/stock-procurements`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-049).
+Sumber data dan aksi. [Form](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-050) · [Simpan](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-049)
 
 ## Halaman 39
 
@@ -350,17 +334,15 @@ Sumber data awal. [`GET /admin/stock-procurements/create`](../../../01-SERVER/de
 
 **Route AS-IMPLEMENTED** `/admin/stock-procurements/{stockProcurement}` · **Aktor saat ini** Super Admin Owner, Admin Gudang. [show.blade.php](../../../../Motifnesia-Client-Web/resources/views/admin/pages/stockProcurements/show.blade.php)
 
-- Tujuan dan informasi. Rincian PO aktual, barang, supplier, status dan timestamp.
-- Komponen. Kartu/ringkasan, header konteks, dan pesan status.
-- Aksi aktual. Konfirmasi sampai dan terapkan stok sesuai status.
+- Tujuan dan informasi. Rincian nomor pengadaan, waktu pembuatan, produk, jenis lengan, qty per ukuran, total dan catatan.
+- Aksi aktual. Kembali ke daftar untuk mengakses dokumen PO, memperbarui status, atau menerapkan stok.
 - Jejak target. [UC-30](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-30), [UC-31](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-31), [UC-32](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-32), [UC-33](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-33), [UC-64](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-64).
 - Validasi dan keadaan kosong. Owner/Gudang, status sah dan jumlah item valid. Not found bila ID tidak sah.
 - Loading. Saat filter, submit atau mutasi AJAX berlangsung, tampilkan indikator dan pertahankan konteks halaman.
 - Error. Perlihatkan pesan validasi/status terbaru. Segarkan data jika aksi tidak sah atau sesi/draft kedaluwarsa. Cegah pengulangan mutasi tanpa mengetahui hasil.
 - Responsivitas dan perilaku UI. Sidebar dan tabel pada layar lebar. Pada layar sempit gunakan tabel yang dapat digulir atau kartu dengan aksi berlabel.
-- Rancangan target. PROPOSED tambah dokumen PO, konfirmasi eksternal, batch penerimaan parsial dan rincian posting mutasi.
 
-Sumber data awal. [`GET /admin/stock-procurements/{stockProcurement}`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-051). Aksi dan data pendukung. [`POST /admin/stock-procurements/{stockProcurement}/apply-stock`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-052), [`POST /admin/stock-procurements/{stockProcurement}/confirm-arrived`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-053).
+Sumber data. [Detail](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-051)
 
 ## Halaman 40
 
@@ -368,9 +350,8 @@ Sumber data awal. [`GET /admin/stock-procurements/{stockProcurement}`](../../../
 
 **Route AS-IMPLEMENTED** `/admin/warehouse` · **Aktor saat ini** Super Admin Owner, Admin Gudang. [index.blade.php](../../../../Motifnesia-Client-Web/resources/views/admin/pages/warehouse/index.blade.php)
 
-- Tujuan dan informasi. Matriks stok sistem/stock fisik, penerimaan dan mutasi tersedia.
-- Komponen. Daftar atau matriks, filter bila tersedia, dan aksi kontekstual.
-- Aksi aktual. Periksa stok, buka detail pengadaan atau langkah stok.
+- Tujuan dan informasi. Matriks stok jual, stok fisik, selisih dan qty dipesan per jenis lengan dan ukuran, serta riwayat mutasi.
+- Aksi aktual. Periksa saldo dan buka Stock Opname untuk menyesuaikan stok jual.
 - Jejak target. [UC-34](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-34), [UC-35](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-35), [UC-38](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-38), [UC-63](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-63).
 - Validasi dan keadaan kosong. Akses Gudang/Owner. Kosong tampilkan belum ada stok atau mutasi.
 - Loading. Saat filter, submit atau mutasi AJAX berlangsung, tampilkan indikator dan pertahankan konteks halaman.
@@ -378,7 +359,7 @@ Sumber data awal. [`GET /admin/stock-procurements/{stockProcurement}`](../../../
 - Responsivitas dan perilaku UI. Sidebar dan tabel pada layar lebar. Pada layar sempit gunakan tabel yang dapat digulir atau kartu dengan aksi berlabel.
 - Rancangan target. PROPOSED filter riwayat, pencatatan barang masuk/keluar dan laporan persediaan sesuai kontrak.
 
-Sumber data awal. [`GET /admin/warehouse`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-058). Aksi dan data pendukung. [`POST /admin/stock-procurements/{stockProcurement}/apply-stock`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-052), [`POST /admin/stock-procurements/{stockProcurement}/confirm-arrived`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-053).
+Sumber data. [`GET /admin/warehouse`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-058)
 
 ## Halaman 41
 
@@ -388,7 +369,7 @@ Sumber data awal. [`GET /admin/warehouse`](../../../01-SERVER/design/API-DESIGN/
 
 - Tujuan dan informasi. Matriks selisih stok per varian.
 - Komponen. Daftar atau matriks, filter bila tersedia, dan aksi kontekstual.
-- Aksi aktual. Buka item, sesuaikan stok dan beri catatan.
+- Aksi aktual. Gunakan tombol Sesuaikan pada satu kombinasi lengan dan ukuran atau Sesuaikan Semua di bawah tabel Koreksi Stok. Saldo jual baru menghitung stok fisik dikurangi qty yang dipesan, dengan batas bawah nol. Hasil per varian muncul di Riwayat Opname.
 - Jejak target. [UC-36](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-36), [UC-37](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-37), [UC-63](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-63).
 - Validasi dan keadaan kosong. Validasi varian dan role. Kosong tampilkan belum ada produk untuk diperiksa.
 - Loading. Saat filter, submit atau mutasi AJAX berlangsung, tampilkan indikator dan pertahankan konteks halaman.
@@ -396,4 +377,4 @@ Sumber data awal. [`GET /admin/warehouse`](../../../01-SERVER/design/API-DESIGN/
 - Responsivitas dan perilaku UI. Sidebar dan tabel pada layar lebar. Pada layar sempit gunakan tabel yang dapat digulir atau kartu dengan aksi berlabel.
 - Rancangan target. PROPOSED pisahkan sesi penghitungan fisik, konfirmasi selisih, catatan perubahan dan ekspor bila disetujui.
 
-Sumber data awal. [`GET /admin/stock-opname`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-046). Aksi dan data pendukung. [`POST /admin/stock-opname/adjust`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-047).
+Sumber data dan aksi. [Daftar koreksi](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-046) · [Sesuaikan satu ukuran](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-047) · [Sesuaikan Semua](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-120)

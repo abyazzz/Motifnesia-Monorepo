@@ -1,283 +1,214 @@
 @extends('customer.layouts.mainLayout')
 
 @section('container')
-{{-- Load CSS for AOS --}}
-<link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css" />
-
 <style>
-    /* Glassmorphism card styling */
-    .glass-card {
-        background: rgba(255, 255, 255, 0.02) !important;
-        backdrop-filter: blur(16px) saturate(120%) !important;
-        -webkit-backdrop-filter: blur(16px) saturate(120%) !important;
-        border: 1px solid rgba(255, 255, 255, 0.06) !important;
-        border-radius: 20px;
-        transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    }
-    
-    html.customer-light .glass-card {
-        background: rgba(78, 61, 37, 0.02) !important;
-        border: 1px solid rgba(78, 61, 37, 0.08) !important;
+    .payment-summary {
+        width: min(100% - 32px, 700px);
+        margin-inline: auto;
+        padding-block: 110px 56px;
+        color: #f8f3e9;
     }
 
-    .payment-card:hover {
-        transform: translateY(-4px);
-        border-color: rgba(201, 168, 76, 0.35) !important;
-        box-shadow: 0 12px 30px rgba(201, 168, 76, 0.1);
+    .payment-panel {
+        padding: clamp(16px, 4vw, 28px);
+        border: 1px solid rgba(143, 119, 81, .24);
+        border-radius: 20px;
+        background: rgba(127, 104, 66, .08);
     }
-    
-    .btn-magnetic {
-        transition: transform 0.2s cubic-bezier(0.25, 1, 0.5, 1);
-    }
+
+    html.customer-light .payment-summary { color: #2f2519; }
+    .payment-muted { opacity: .76; }
+    .payment-amount { color: #c9a84c; font-family: 'Playfair Display', serif; font-weight: 700; }
+    html.customer-light .payment-amount { color: #80611e; }
+    .payment-line { display: flex; justify-content: space-between; gap: 12px; }
+    .payment-items > li + li { border-top: 1px solid rgba(143, 119, 81, .24); }
 </style>
 
-<div style="position:relative;min-height:100vh;padding-top:88px;padding-bottom:60px;background:#131313;overflow:hidden;">
-    {{-- Three.js Background Canvas --}}
-    <canvas id="three-particles-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;"></canvas>
+@php
+    $paymentStatus = match ($paymentOrder['status']) {
+        'verified' => 'Sudah Dibayar',
+        'waiting_verification' => 'Menunggu Verifikasi',
+        'expired' => 'Pembayaran Kedaluwarsa',
+        'rejected' => 'Pembayaran Ditolak',
+        'payment_review' => 'Pembayaran Sedang Ditinjau',
+        default => 'Menunggu Pembayaran',
+    };
+@endphp
 
-    <div style="position:relative;z-index:1;max-width:700px;margin:0 auto;padding:0 24px;">
+<div class="payment-summary">
+    <header class="mb-6">
+        <h1 class="mb-1 text-3xl font-bold" style="font-family:'Playfair Display',serif;">Pembayaran</h1>
+        <p class="payment-muted break-words text-sm">Pesanan {{ $paymentOrder['number'] }}</p>
+    </header>
 
-        <div style="margin-bottom:28px;text-align:center;" class="payment-header-section">
-            <h1 style="font-family:'Playfair Display',serif;font-size:2rem;font-weight:700;color:#fff;margin-bottom:4px;">Konfirmasi Pembayaran</h1>
-            <p style="color:rgba(255,255,255,.4);font-size:.875rem;">Selesaikan pembayaran sebelum waktu habis</p>
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:16px;">
-            {{-- Countdown --}}
-            <div class="payment-step-wrapper">
-                <div class="glass-card payment-card" style="background:linear-gradient(135deg,rgba(201,168,76,.06),rgba(168,131,45,.03)) !important;border:1px solid rgba(201,168,76,.2) !important;padding:28px;text-align:center;">
-                    <p style="color:rgba(255,255,255,.55);font-size:.82rem;margin-bottom:4px;">Bayar sebelum</p>
-                    <p style="color:rgba(255,255,255,.8);font-size:.95rem;font-weight:600;margin-bottom:16px;">{{ $paymentDeadline->format('d F Y H:i') }} WIB</p>
-                    <div id="countdown_timer" style="font-size:2.5rem;font-weight:900;color:#c9a84c;font-family:'Playfair Display',serif;letter-spacing:.08em;">23:59:59</div>
-                </div>
-            </div>
-
-            {{-- Nomor Rekening --}}
-            <div class="payment-step-wrapper">
-                <div class="glass-card payment-card" style="padding:28px;text-align:center;">
-                    <p style="color:rgba(255,255,255,.4);font-size:.78rem;margin-bottom:8px;">{{ $checkoutData['created_at']->format('d F Y H:i') }} WIB</p>
-                    <p style="color:rgba(255,255,255,.5);font-size:.82rem;margin-bottom:6px;letter-spacing:.05em;text-transform:uppercase;">Nomor Rekening</p>
-                    <div style="font-size:1.6rem;font-weight:900;color:#fff;letter-spacing:.12em;margin-bottom:20px;">8887867867555700</div>
-
-                    <div style="border-top:1px solid rgba(255,255,255,.06);padding-top:20px;">
-                        <p style="color:rgba(255,255,255,.5);font-size:.82rem;margin-bottom:6px;">Total Tagihan</p>
-                        <p style="font-family:'Playfair Display',serif;font-size:2rem;font-weight:700;color:#c9a84c;margin-bottom:12px;">Rp {{ number_format($checkoutData['total_bayar'], 0, ',', '.') }}</p>
-                        <button id="link_detail" class="btn-magnetic" style="background:none;border:none;color:rgba(201,168,76,.75);font-size:.82rem;cursor:pointer;text-decoration:underline;outline:none;">Lihat Rincian</button>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Detail Rincian (toggle) --}}
-            <div class="payment-step-wrapper" id="detail_box_wrapper" style="display:none;">
-                <div class="glass-card" style="padding:24px;border-color:rgba(201,168,76,.2) !important;">
-                    <h4 style="color:#c9a84c;font-weight:700;font-size:.95rem;margin-bottom:16px;">Rincian Belanja</h4>
-                    @foreach($checkoutData['products'] as $product)
-                    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.875rem;">
-                        <span style="color:rgba(255,255,255,.65);">{{ $product['nama'] }} ({{ $product['ukuran'] }}) x{{ $product['qty'] }}</span>
-                        <span style="color:rgba(255,255,255,.8);">Rp {{ number_format($product['subtotal'], 0, ',', '.') }}</span>
-                    </div>
-                    @endforeach
-                    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.875rem;">
-                        <span style="color:rgba(255,255,255,.5);">Subtotal Produk:</span>
-                        <span style="color:rgba(255,255,255,.75);">Rp {{ number_format($checkoutData['subtotal_produk'], 0, ',', '.') }}</span>
-                    </div>
-                    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.875rem;">
-                        <span style="color:rgba(255,255,255,.5);">Ongkos Kirim ({{ $checkoutData['metode_pengiriman']['nama'] }}):</span>
-                        <span style="color:rgba(255,255,255,.75);">Rp {{ number_format($checkoutData['total_ongkir'], 0, ',', '.') }}</span>
-                    </div>
-                    @if(($checkoutData['voucher_discount'] ?? 0) > 0)
-                    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.875rem;">
-                        <span style="color:rgba(255,255,255,.5);">Voucher Membership ({{ $checkoutData['voucher']['code'] ?? '-' }}):</span>
-                        <span style="color:#86efac;font-weight:700;">- Rp {{ number_format($checkoutData['voucher_discount'], 0, ',', '.') }}</span>
-                    </div>
+    <section class="payment-panel mb-4" aria-labelledby="payment-status">
+        <h2 id="payment-status" class="mb-2 text-lg font-bold">{{ $paymentStatus }}</h2>
+        <p class="mb-2 text-sm">{{ $checkoutData['metode_pembayaran']['nama'] }}</p>
+        @if($paymentDeadline)
+            <p class="payment-muted text-sm">
+                Batas pembayaran <time datetime="{{ $paymentDeadline->toIso8601String() }}">{{ $paymentDeadline->format('d/m/Y, H:i') }} WIB</time>
+            </p>
+            @if($paymentOrder['status'] === 'pending')
+                <p id="countdown_timer" class="payment-amount mt-1 text-2xl tabular-nums" data-deadline="{{ $paymentDeadline->getTimestamp() * 1000 }}"></p>
+            @endif
+        @endif
+        @if(($midtrans ?? null) && $paymentOrder['status'] === 'pending')
+            <p class="payment-muted mt-3 text-sm">Simulasi pembayaran melalui Midtrans Sandbox</p>
+            @if($midtrans['clientKey'])
+                <div class="mt-3 flex flex-wrap items-center gap-3">
+                    @if($midtrans['canStart'])
+                        <button type="button" id="start-midtrans-payment"
+                            class="rounded-full bg-[#c9a84c] px-5 py-2.5 text-sm font-bold text-neutral-900 disabled:opacity-50">
+                            Bayar Sekarang
+                        </button>
                     @endif
-                    <div style="display:flex;justify-content:space-between;padding:12px 0 0;font-weight:700;">
-                        <span style="color:#fff;">Total:</span>
-                        <span style="color:#c9a84c;font-size:1.1rem;">Rp {{ number_format($checkoutData['total_bayar'], 0, ',', '.') }}</span>
-                    </div>
+                    <button type="button" id="check-midtrans-payment" @if(! $midtrans['started']) hidden @endif
+                        class="text-sm font-semibold underline disabled:opacity-50">Cek Status Pembayaran</button>
                 </div>
-            </div>
+                <p id="midtrans-payment-message" class="payment-muted mt-2 text-sm" role="status" aria-live="polite"></p>
+            @else
+                <p class="mt-2 text-sm">Pembayaran Sandbox belum tersedia.</p>
+            @endif
+        @endif
+    </section>
 
-            {{-- Form Pembayaran --}}
-            <div class="payment-step-wrapper">
-                <form id="form_payment" action="{{ route('customer.payment.store') }}" method="POST" enctype="multipart/form-data">
-                    @csrf
-                    <div class="glass-card payment-card" style="padding:24px;margin-bottom:16px;">
-                        <div style="margin-bottom:20px;">
-                            <label style="display:block;color:rgba(255,255,255,.7);font-size:.875rem;font-weight:600;margin-bottom:10px;">Masukkan Nomor Pembayaran</label>
-                            <input type="text" name="payment_number" id="payment_number" placeholder="Contoh: 8887867867555700" required
-                                   style="width:100%;padding:13px 16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:12px;color:#fff;font-size:.9rem;outline:none;transition:border-color .2s;"
-                                   onfocus="this.style.borderColor='#c9a84c';"
-                                   onblur="this.style.borderColor='rgba(255,255,255,.1)';">
-                        </div>
-                        <div>
-                            <label style="display:block;color:rgba(255,255,255,.7);font-size:.875rem;font-weight:600;margin-bottom:10px;">Unggah Bukti Transfer / Pembayaran</label>
-                            <input type="file" name="payment_proof" id="payment_proof" accept="image/*" required
-                                   style="width:100%;padding:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:12px;color:#fff;font-size:.9rem;outline:none;transition:border-color .2s;"
-                                   onfocus="this.style.borderColor='#c9a84c';"
-                                   onblur="this.style.borderColor='rgba(255,255,255,.1)';">
-                            <small style="display:block;color:rgba(255,255,255,.4);font-size:.75rem;margin-top:6px;">Format gambar (JPG, PNG, GIF), maks. 5MB</small>
-                        </div>
+    <section class="payment-panel" aria-labelledby="payment-items-title">
+        <h2 id="payment-items-title" class="mb-2 text-lg font-bold">Rincian Belanja</h2>
+        <ul class="payment-items">
+            @foreach($paymentOrder['items'] as $item)
+                <li class="payment-line py-3">
+                    <div>
+                        <p class="font-semibold">{{ $item['nama_produk'] }}</p>
+                        <p class="payment-muted text-sm">Lengan {{ ucfirst($item['jenis_lengan']) }} · Ukuran {{ $item['ukuran'] }} · {{ $item['qty'] }} pcs</p>
                     </div>
-                    <button type="submit" class="btn-magnetic" style="width:100%;padding:15px;background:linear-gradient(135deg,#c9a84c,#a8832d);border:none;border-radius:999px;color:#111;font-size:1rem;font-weight:700;cursor:pointer;letter-spacing:.04em;transition:all .25s;"
-                            onmouseenter="this.style.opacity='.85';this.style.transform='translateY(-1px)';"
-                            onmouseleave="this.style.opacity='1';this.style.transform='';">
-                        Konfirmasi Pembayaran
-                    </button>
-                </form>
+                    <p class="shrink-0 font-semibold">Rp {{ number_format($item['subtotal'], 0, ',', '.') }}</p>
+                </li>
+            @endforeach
+        </ul>
+        <dl class="space-y-2 border-t border-amber-600/20 pt-4 text-sm">
+            <div class="payment-line">
+                <dt>Subtotal Produk</dt>
+                <dd>Rp {{ number_format($checkoutData['subtotal_produk'], 0, ',', '.') }}</dd>
             </div>
-        </div>
-    </div>
+            <div class="payment-line">
+                <dt>Ongkos Kirim</dt>
+                <dd>Rp {{ number_format($checkoutData['total_ongkir'], 0, ',', '.') }}</dd>
+            </div>
+            @if($checkoutData['membership_tier_discount'] > 0)
+                <div class="payment-line">
+                    <dt>Diskon Membership</dt>
+                    <dd>−Rp {{ number_format($checkoutData['membership_tier_discount'], 0, ',', '.') }}</dd>
+                </div>
+            @endif
+            @if($checkoutData['voucher_discount'] > 0)
+                <div class="payment-line">
+                    <dt>Voucher Membership</dt>
+                    <dd>−Rp {{ number_format($checkoutData['voucher_discount'], 0, ',', '.') }}</dd>
+                </div>
+            @endif
+            <div class="payment-line border-t border-amber-600/20 pt-3">
+                <dt class="font-bold">Total Pembayaran</dt>
+                <dd class="payment-amount text-lg">Rp {{ number_format($checkoutData['total_bayar'], 0, ',', '.') }}</dd>
+            </div>
+        </dl>
+    </section>
+
+    @if ($paymentOrder['status'] === 'verified')
+        <a class="mt-5 inline-block text-sm font-semibold underline" href="{{ route('customer.transaction.success', $paymentOrder['id']) }}">Lihat Detail Pesanan</a>
+    @else
+        <a class="mt-5 inline-block text-sm font-semibold underline" href="{{ route('customer.profile.index') }}">Kembali ke Profil</a>
+    @endif
 </div>
 @endsection
 
 @push('scripts')
-{{-- Load Animation Libraries --}}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
-<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-
+@if(!empty($midtrans['clientKey']) && $midtrans['canStart'])
+    <script defer src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ $midtrans['clientKey'] }}"></script>
+@endif
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    // ==================== 1. INITIALIZE AOS ====================
-    AOS.init({
-        once: true,
-        duration: 800,
-        easing: 'ease-out-cubic'
-    });
-
-    // ==================== 2. GSAP ENTRANCE ANIMATION ====================
-    gsap.from('.payment-header-section', {
-        opacity: 0,
-        y: -30,
-        duration: 1,
-        ease: 'power3.out'
-    });
-
-    gsap.from('.payment-step-wrapper', {
-        opacity: 0,
-        y: 40,
-        stagger: 0.08,
-        duration: 0.8,
-        ease: 'power3.out'
-    });
-
-    // ==================== 3. MAGNETIC BUTTONS ====================
-    document.querySelectorAll('.btn-magnetic').forEach(btn => {
-        btn.addEventListener('mousemove', (e) => {
-            const rect = btn.getBoundingClientRect();
-            const x = e.clientX - rect.left - rect.width / 2;
-            const y = e.clientY - rect.top - rect.height / 2;
-            btn.style.transform = `translate(${x * 0.25}px, ${y * 0.25}px)`;
-        });
-        btn.addEventListener('mouseleave', () => {
-            btn.style.transform = '';
-        });
-    });
-
-    // ==================== 4. THREE.JS BG PARTICLES ====================
-    const canvas = document.getElementById('three-particles-canvas');
-    if (canvas) {
-        const container = canvas.parentElement;
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 100);
-        camera.position.z = 5;
-
-        const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
-        renderer.setSize(container.clientWidth, container.clientHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
-        const particleCount = 80;
-        const geometry = new THREE.BufferGeometry();
-        const positions = new Float32Array(particleCount * 3);
-        const velocities = new Float32Array(particleCount * 3);
-
-        for (let i = 0; i < particleCount * 3; i += 3) {
-            positions[i] = (Math.random() - 0.5) * 8;
-            positions[i+1] = (Math.random() - 0.5) * 8;
-            positions[i+2] = (Math.random() - 0.5) * 5;
-
-            velocities[i] = (Math.random() - 0.5) * 0.003;
-            velocities[i+1] = (Math.random() - 0.5) * 0.003 + 0.002;
-            velocities[i+2] = (Math.random() - 0.5) * 0.002;
-        }
-
-        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-
-        const material = new THREE.PointsMaterial({
-            size: 0.035,
-            color: 0xc9a84c,
-            transparent: true,
-            opacity: 0.4,
-            blending: THREE.AdditiveBlending
-        });
-
-        const points = new THREE.Points(geometry, material);
-        scene.add(points);
-
-        function resizeCanvas() {
-            const width = container.clientWidth;
-            const height = container.clientHeight;
-            camera.aspect = width / height;
-            camera.updateProjectionMatrix();
-            renderer.setSize(width, height);
-        }
-        window.addEventListener('resize', resizeCanvas);
-
-        const resizeObserver = new ResizeObserver(() => resizeCanvas());
-        resizeObserver.observe(container);
-
-        function animate() {
-            requestAnimationFrame(animate);
-            
-            const pos = geometry.attributes.position.array;
-            for (let i = 1; i < particleCount * 3; i += 3) {
-                pos[i-1] += velocities[i-1];
-                pos[i] += velocities[i];
-                pos[i+1] += velocities[i+1];
-
-                if (pos[i] > 4) pos[i] = -4;
-                if (pos[i-1] > 4) pos[i-1] = -4;
-                if (pos[i-1] < -4) pos[i-1] = 4;
+    (() => {
+        const countdown = document.getElementById('countdown_timer');
+        const payButton = document.getElementById('start-midtrans-payment');
+        const statusButton = document.getElementById('check-midtrans-payment');
+        const message = document.getElementById('midtrans-payment-message');
+        const deadline = Number(countdown?.dataset.deadline);
+        if (countdown) {
+            function tick() {
+                const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+                if (seconds === 0) {
+                    countdown.textContent = 'Tenggat pembayaran tercapai';
+                    if (payButton) payButton.disabled = true;
+                    return;
+                }
+                countdown.textContent = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+                    .map(value => String(value).padStart(2, '0')).join(':');
+                setTimeout(tick, 1000);
             }
-            geometry.attributes.position.needsUpdate = true;
-
-            points.rotation.y += 0.0006;
-            points.rotation.x += 0.0002;
-
-            renderer.render(scene, camera);
+            tick();
         }
-        animate();
-    }
+        if (!statusButton) return;
 
-    // ==================== 5. PAYMENT DETAIL TOGGLE & TIMER ====================
-    document.getElementById('link_detail').addEventListener('click', function(e) {
-        e.preventDefault();
-        const wrapper = document.getElementById('detail_box_wrapper');
-        const isHidden = wrapper.style.display === 'none';
-        
-        if (isHidden) {
-            wrapper.style.display = 'block';
-            gsap.fromTo(wrapper, { opacity: 0, height: 0 }, { opacity: 1, height: 'auto', duration: 0.4, ease: 'power2.out' });
-            this.textContent = 'Sembunyikan Rincian';
-        } else {
-            gsap.to(wrapper, { opacity: 0, height: 0, duration: 0.3, ease: 'power2.in', onComplete: () => {
-                wrapper.style.display = 'none';
-            }});
-            this.textContent = 'Lihat Rincian';
+        async function requestPayment(url) {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                },
+                body: JSON.stringify({ order_id: @json($paymentOrder['id']) }),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message ?? 'Pembayaran tidak dapat dihubungi. Silakan coba lagi.');
+            return data;
         }
-    });
 
-    const deadline = new Date('{{ $paymentDeadline->format("Y-m-d H:i:s") }}');
-    function updateCountdown() {
-        const diff = deadline - new Date();
-        if (diff <= 0) { document.getElementById('countdown_timer').textContent = '00:00:00'; return; }
-        const h = Math.floor(diff / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
-        document.getElementById('countdown_timer').textContent =
-            String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
-    }
-    updateCountdown();
-    setInterval(updateCountdown, 1000);
-});
+        async function checkPayment() {
+            if (statusButton.disabled) return;
+            statusButton.disabled = true;
+            message.textContent = 'Memeriksa status pembayaran…';
+            try {
+                const result = await requestPayment(@json(route('customer.payment.midtrans.status')));
+                if (result.payment_status !== 'pending') {
+                    window.location.reload();
+                } else {
+                    message.textContent = 'Midtrans masih menunggu pembayaran.';
+                }
+            } catch (error) {
+                message.textContent = error.message;
+            } finally {
+                statusButton.disabled = false;
+            }
+        }
+
+        statusButton.addEventListener('click', checkPayment);
+        payButton?.addEventListener('click', async () => {
+            if (Date.now() >= deadline) return;
+            if (typeof window.snap?.pay !== 'function') {
+                message.textContent = 'Halaman pembayaran Midtrans belum termuat. Muat ulang halaman dan coba lagi.';
+                return;
+            }
+            payButton.disabled = true;
+            message.textContent = 'Membuka pembayaran…';
+            const enablePayment = () => { payButton.disabled = Date.now() >= deadline; };
+            try {
+                const result = await requestPayment(@json(route('customer.payment.midtrans.start')));
+                statusButton.hidden = false;
+                message.textContent = '';
+                window.snap.pay(result.snap_token, {
+                    onSuccess: () => { enablePayment(); checkPayment(); },
+                    onPending: () => { enablePayment(); checkPayment(); },
+                    onError: () => {
+                        enablePayment();
+                        message.textContent = 'Pembayaran belum berhasil. Silakan cek status pembayaran atau coba lagi.';
+                    },
+                    onClose: enablePayment,
+                });
+            } catch (error) {
+                enablePayment();
+                message.textContent = error.message;
+            }
+        });
+    })();
 </script>
 @endpush

@@ -2,10 +2,6 @@
 
 @php
     $gambar = data_get($product, 'gambar', data_get($product, 'image', null));
-    $defaultPath = 'assets/photoProduct/default_batik.svg';
-    if (!$gambar || !file_exists(public_path($gambar))) {
-        $gambar = $defaultPath;
-    }
     $terjual = data_get($product, 'terjual', 0);
     $stok = data_get($product, 'stok', 0);
     $name = data_get($product, 'nama_produk', data_get($product, 'name', 'Produk'));
@@ -13,14 +9,10 @@
     $id = data_get($product, 'id');
     $diskonPersen = data_get($product, 'diskon_persen', 0);
     $hargaDiskon = data_get($product, 'harga_diskon', $harga);
-    $sizeStocks = collect(data_get($product, 'sizeStocks', []))
-        ->mapWithKeys(fn ($stock) => [data_get($stock, 'ukuran') => (int) data_get($stock, 'stok', 0)])
-        ->filter(fn ($qty, $size) => filled($size))
-        ->all();
     $productJson = json_encode([
         'id' => $id,
         'nama_produk' => $name,
-        'gambar' => $gambar,
+        'photos' => data_get($product, 'photos', []),
         'terjual' => $terjual,
         'stok' => $stok,
         'harga' => $harga,
@@ -32,20 +24,18 @@
         'kategori' => data_get($product, 'kategori'),
         'tags' => data_get($product, 'tags'),
         'deskripsi' => data_get($product, 'deskripsi'),
-        'jenis_lengan' => data_get($product, 'jenis_lengan'),
-        'ukuran' => data_get($product, 'ukuran'),
         'filosofi_motif' => data_get($product, 'filosofi_motif'),
-        'size_stocks' => $sizeStocks,
+        'variant_stocks' => data_get($product, 'variant_stocks', []),
     ]);
 @endphp
 
-<div class="bg-slate-800 rounded-2xl shadow-lg hover:shadow-amber-500/20 hover:scale-[1.02] transition-all duration-300 overflow-hidden border border-white/10 group product-card-item relative" 
+<div class="bg-slate-800 rounded-2xl shadow-lg overflow-hidden border border-white/10 group product-card-item relative"
      data-product='{{ $productJson }}'>
     {{-- Product Image --}}
     <div class="relative overflow-hidden aspect-square bg-slate-900">
         <img src="{{ \App\Support\AssetUrl::product($gambar) }}" 
              alt="{{ $name }}" 
-             class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+             class="w-full h-full object-cover">
         
         {{-- Discount Badge --}}
         @if($diskonPersen > 0)
@@ -65,14 +55,11 @@
                     <i class="ri-error-warning-line"></i> Stok: {{ $stok }}
                 </span>
             @else
-                <span class="px-2.5 py-1 bg-red-500 text-white text-[10px] font-bold rounded-lg shadow-lg border border-white/20 flex items-center gap-1 animate-pulse">
+                <span class="px-2.5 py-1 bg-red-500 text-white text-[10px] font-bold rounded-lg shadow-lg border border-white/20 flex items-center gap-1">
                     <i class="ri-alarm-warning-line"></i> Kritis: {{ $stok }}
                 </span>
             @endif
         </div>
-        
-        {{-- Hover overlay gradient --}}
-        <div class="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"></div>
     </div>
 
     {{-- Product Info --}}
@@ -96,15 +83,11 @@
         </div>
 
         {{-- Action Buttons --}}
-        @can('is-owner')
+        @can('is-gudang')
         <div class="flex gap-3">
-            <button class="edit-button flex-1 bg-blue-600 hover:bg-blue-500 hover:brightness-110 hover:scale-[1.02] text-white font-semibold py-2.5 px-4 rounded-xl transition-all duration-200 shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2 text-sm" 
+            <button class="edit-button flex-1 bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 px-4 rounded-xl transition-colors shadow-lg flex items-center justify-center gap-2 text-sm"
                     data-id="{{ $id }}">
-                <i class="ri-edit-line text-lg"></i> Edit
-            </button>
-            <button class="delete-button bg-red-600 hover:bg-red-500 hover:brightness-110 hover:scale-[1.02] text-white font-semibold py-2.5 px-4 rounded-xl transition-all duration-200 shadow-lg shadow-red-500/20 flex items-center justify-center gap-2 text-sm" 
-                    data-id="{{ $id }}">
-                <i class="ri-delete-bin-line text-lg"></i>
+                <i class="ri-edit-line text-lg"></i> Edit Data Produk
             </button>
         </div>
         @endcan

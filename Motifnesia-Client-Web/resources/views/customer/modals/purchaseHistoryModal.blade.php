@@ -287,7 +287,6 @@
             @forelse ($purchaseHistory as $item)
                 @php
                     $deadlineText = $item['return_deadline_at'] ? \Carbon\Carbon::parse($item['return_deadline_at'])->format('d M Y') : null;
-                    $returnStatus = $item['return_status'] ?? null;
                     $returnStage = $item['return_stage'] ?? null;
                 @endphp
 
@@ -297,22 +296,34 @@
                     <div class="product-info-hist">
                         <span class="product-name-hist">{{ $item['nama'] }}</span>
                         <div class="product-details-hist">
-                            Ukuran: {{ $item['ukuran'] }} | Qty: {{ $item['qty'] }} | Rp {{ number_format($item['harga'], 0, ',', '.') }}
+                            Lengan {{ ucfirst($item['jenis_lengan']) }} · Ukuran {{ $item['ukuran'] }} | Qty: {{ $item['qty'] }} | Rp {{ number_format($item['harga'], 0, ',', '.') }}
                         </div>
                         <span class="status-badge status-{{ strtolower(str_replace(' ', '-', $item['status_nama'])) }}">
                             {{ $item['status_nama'] }}
                         </span>
+                        @if ($item['status_nama'] === 'Sampai')
+                            <p class="mt-1 text-xs">{{ $item['customer_confirmed_at'] ? 'Sudah dikonfirmasi' : 'Belum dikonfirmasi' }}</p>
+                        @endif
                         @if($deadlineText && $item['can_return'])
                             <div class="return-deadline">Tenggat retur: {{ $deadlineText }}</div>
                         @endif
                     </div>
 
                     <div class="history-actions">
+                        @if (($item['payment_status'] ?? null) === 'pending')
+                            <a href="{{ route('customer.payment.index', ['order' => $item['order_id']]) }}" class="btn-review btn-view-ulasan">
+                                Rincian Pembayaran
+                            </a>
+                        @else
+                            <a href="{{ route('customer.transaction.success', $item['order_id']) }}" class="btn-review btn-view-ulasan">
+                                Lihat Detail Pesanan
+                            </a>
+                        @endif
                         @if ($item['can_confirm_arrival'])
                             <form action="{{ route('customer.orders.confirmArrived', $item['order_id']) }}" method="POST">
                                 @csrf
                                 <button type="submit" class="btn-review btn-confirm-arrival btn-magnetic">
-                                    Konfirmasi Sampai
+                                    Konfirmasi Diterima
                                 </button>
                             </form>
                         @endif
@@ -341,31 +352,13 @@
                                 Ajukan Retur
                             </a>
                         @elseif($item['has_return'])
-                            @if($returnStatus === 'Disetujui' && $returnStage !== 'courier_proof_submitted')
-                                <a href="{{ route('customer.returns.index') }}" class="btn-review btn-retur-approved btn-magnetic">
-                                    Upload Bukti Kurir
-                                </a>
-                            @elseif($returnStatus === 'Ditolak')
-                                <button class="btn-review btn-retur-rejected" disabled>
-                                    Retur Ditolak
-                                </button>
-                            @elseif($returnStatus === 'Disetujui')
-                                <button class="btn-review btn-retur-approved" disabled>
-                                    Retur Disetujui
-                                </button>
-                            @elseif($returnStatus === 'Diproses')
-                                <button class="btn-review btn-retur-muted" disabled>
-                                    Retur Diproses
-                                </button>
-                            @elseif($returnStatus === 'Selesai')
-                                <button class="btn-review btn-retur-muted" disabled>
-                                    Retur Selesai
-                                </button>
-                            @else
-                                <button class="btn-review btn-retur-muted" disabled>
-                                    Menunggu Retur
-                                </button>
-                            @endif
+                            <a href="{{ route('customer.returns.index') }}" class="btn-review btn-retur btn-magnetic">
+                                {{ match ($returnStage) {
+                                    'approved_waiting_courier' => 'Unggah Bukti Pengiriman Retur',
+                                    'awaiting_resolution_choice' => 'Pilih Penyelesaian Retur',
+                                    default => 'Lihat Retur',
+                                } }}
+                            </a>
                         @endif
                     </div>
                 </div>

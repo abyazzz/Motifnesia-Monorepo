@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\CartStockService;
+use Illuminate\Validation\ValidationException;
 use App\Models\ShoppingCard;
 use App\Models\Produk;
 use Illuminate\Http\Request;
@@ -56,9 +58,10 @@ class ApiShoppingCardController extends Controller
                         'product_price' => $productPrice,
                         'product_original_price' => $cart->produk->harga,
                         'ukuran' => $cart->ukuran,
+                        'jenis_lengan' => $cart->jenis_lengan,
                         'qty' => $cart->qty,
                         'subtotal' => $subtotal,
-                        'stock' => $cart->produk->stockForSize($cart->ukuran),
+                        'stock' => $cart->produk->stockForSize($cart->ukuran, $cart->jenis_lengan),
                         'kategori' => $cart->produk->kategori,
                     ];
                 }
@@ -97,13 +100,14 @@ class ApiShoppingCardController extends Controller
      *   - ukuran (required)
      *   - qty (optional, default: 1)
      */
-    public function store(Request $request)
+    public function store(Request $request, CartStockService $stock)
     {
         try {
             // Validasi input
             $validator = Validator::make($request->all(), [
                 'product_id' => 'required|exists:produk,id',
                 'ukuran' => 'required|string',
+                'jenis_lengan' => 'nullable|string|max:24',
                 'qty' => 'nullable|integer|min:1',
             ]);
 
@@ -129,69 +133,26 @@ class ApiShoppingCardController extends Controller
                 ], 404);
             }
 
-            $availableStock = $produk->stockForSize($ukuran);
+            $cart = $stock->add($userId, $produk, $ukuran, $request->jenis_lengan, $qty);
 
-            if ($availableStock < $qty) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Stok ukuran ' . $ukuran . ' tidak mencukupi',
-                    'available_stock' => $availableStock
-                ], 422);
-            }
+            return response()->json([
+                'success' => true,
+                'message' => $cart->wasRecentlyCreated ? 'Produk berhasil ditambahkan ke cart' : 'Jumlah produk di cart berhasil diupdate',
+                'data' => [
+                    'cart_id' => $cart->id,
+                    'product_name' => $produk->nama_produk,
+                    'ukuran' => $cart->ukuran,
+                    'jenis_lengan' => $cart->jenis_lengan,
+                    'qty' => $cart->qty,
+                ],
+            ], $cart->wasRecentlyCreated ? 201 : 200);
 
-            // Cek apakah produk + ukuran sudah ada di cart
-            $existingCart = ShoppingCard::where('user_id', $userId)
-                ->where('product_id', $productId)
-                ->where('ukuran', $ukuran)
-                ->first();
-
-            if ($existingCart) {
-                // Update qty jika sudah ada
-                $newQty = $existingCart->qty + $qty;
-                
-                // Cek stok lagi untuk qty baru
-                if ($availableStock < $newQty) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Stok tidak mencukupi untuk qty yang diminta',
-                        'available_stock' => $availableStock,
-                        'current_cart_qty' => $existingCart->qty
-                    ], 422);
-                }
-
-                $existingCart->qty = $newQty;
-                $existingCart->save();
-
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Jumlah produk di cart berhasil diupdate',
-                    'data' => [
-                        'cart_id' => $existingCart->id,
-                        'product_name' => $produk->nama_produk,
-                        'qty' => $existingCart->qty
-                    ]
-                ], 200);
-            } else {
-                // Tambah item baru ke cart
-                $cart = ShoppingCard::create([
-                    'user_id' => $userId,
-                    'product_id' => $productId,
-                    'ukuran' => $ukuran,
-                    'qty' => $qty,
-                ]);
-
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Produk berhasil ditambahkan ke cart',
-                    'data' => [
-                        'cart_id' => $cart->id,
-                        'product_name' => $produk->nama_produk,
-                        'ukuran' => $ukuran,
-                        'qty' => $qty
-                    ]
-                ], 201);
-            }
-
+        } catch (ValidationException $exception) {
+            return response()->json([
+                'success' => false,
+                'message' => $exception->getMessage(),
+                'errors' => $exception->errors(),
+            ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
@@ -210,7 +171,7 @@ class ApiShoppingCardController extends Controller
      *   - user_id (required) - untuk validasi ownership
      *   - qty (required)
      */
-    public function update(Request $request, $cartId)
+    public function update(Request $request, $cartId, CartStockService $stock)
     {
         try {
             // Validasi input
@@ -250,19 +211,7 @@ class ApiShoppingCardController extends Controller
                 ], 404);
             }
 
-            $availableStock = $cart->produk->stockForSize($cart->ukuran);
-
-            if ($availableStock < $qty) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Stok ukuran ' . $cart->ukuran . ' tidak mencukupi',
-                    'available_stock' => $availableStock
-                ], 422);
-            }
-
-            // Update qty
-            $cart->qty = $qty;
-            $cart->save();
+            $stock->changeQuantity($cart, $qty);
 
             // Hitung subtotal baru
             $productPrice = $cart->produk->harga_diskon ?? $cart->produk->harga;
@@ -279,6 +228,12 @@ class ApiShoppingCardController extends Controller
                 ]
             ], 200);
 
+        } catch (ValidationException $exception) {
+            return response()->json([
+                'success' => false,
+                'message' => $exception->getMessage(),
+                'errors' => $exception->errors(),
+            ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,

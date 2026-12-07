@@ -46,7 +46,7 @@ Sumber data awal. [`GET /products/{id}`](../../../01-SERVER/design/API-DESIGN/AP
 
 - Tujuan dan informasi. Item, varian, kuantitas, subtotal, pilihan checkout.
 - Komponen. Kartu/ringkasan, header konteks, dan pesan status.
-- Aksi aktual. Atur jumlah, pilih item, hapus, lanjut checkout.
+- Aksi aktual. Atur lengan dan ukuran pada dropdown terpisah, atur jumlah, pilih item, hapus, dan lanjut checkout. Pilihan yang habis terlihat dan dinonaktifkan.
 - Jejak target. [UC-14](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-14), [UC-16](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-16).
 - Validasi dan keadaan kosong. Pilih item yang dimiliki, jumlah positif dan stok cukup. Kosong tampilkan tautan katalog.
 - Loading. Saat filter, submit atau mutasi AJAX berlangsung, tampilkan indikator dan pertahankan konteks halaman.
@@ -82,13 +82,13 @@ Sumber data awal. [`GET /favorites`](../../../01-SERVER/design/API-DESIGN/API-CU
 
 - Tujuan dan informasi. Alamat, metode kirim/bayar, item, voucher, total.
 - Komponen. Form berlabel, ringkasan dan tindakan utama.
-- Aksi aktual. Pilih alamat dan metode, isi voucher, lanjut.
+- Aksi aktual. Pilih alamat tersimpan atau tambahkan alamat lewat dialog dengan field yang sama dengan profil. Pilih metode kirim dan bayar, isi voucher, kemudian konfirmasi untuk membuat pesanan dan mereservasi stok.
 - Jejak target. [UC-15](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-15), [UC-16](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-16).
 - Validasi dan keadaan kosong. Server validasi alamat, metode, keranjang, voucher dan stok. Draft kosong kembali ke cart.
 - Loading. Saat filter, submit atau mutasi AJAX berlangsung, tampilkan indikator dan pertahankan konteks halaman.
 - Error. Perlihatkan pesan validasi/status terbaru. Segarkan data jika aksi tidak sah atau sesi/draft kedaluwarsa. Cegah pengulangan mutasi tanpa mengetahui hasil.
 - Responsivitas dan perilaku UI. Susun daftar dan ringkasan dalam kolom yang masuk akal pada desktop dan viewport sempit.
-- Rancangan target. PROPOSED buat order dan reservasi pada submit checkout, tampilkan tenggat dan data hasil server.
+- Rancangan target. Lanjutkan ke ringkasan pembayaran dari pesanan yang telah disimpan Server.
 
 Sumber data awal. [`GET /checkout`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-070). Aksi dan data pendukung. [`POST /checkout/store`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-071).
 
@@ -98,17 +98,15 @@ Sumber data awal. [`GET /checkout`](../../../01-SERVER/design/API-DESIGN/API-CUR
 
 **Route AS-IMPLEMENTED** `/payment` · **Aktor saat ini** Customer. [payment.blade.php](../../../../Motifnesia-Client-Web/resources/views/customer/pages/payment.blade.php)
 
-- Tujuan dan informasi. Nama metode, rekening atau instruksi, tenggat dan total.
-- Komponen. Form berlabel, ringkasan dan tindakan utama.
-- Aksi aktual. Isi nomor pembayaran dan unggah bukti, lanjut ke ringkasan.
+- Tujuan dan informasi. Status pembayaran, batas 23 jam 59 menit setelah checkout, produk, lengan, ukuran, qty, dan total tagihan.
+- Komponen. Status, hitung mundur, dan ringkasan per item.
+- Aksi aktual. Buka rincian pesanan dari checkout atau riwayat. Pilih Bayar Sekarang untuk membuka Snap dengan metode Mandiri Bill Payment atau QRIS yang dipilih saat checkout. Cek Status Pembayaran meminta Server menyelaraskan hasil dari Midtrans.
 - Jejak target. [UC-16](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-16), [UC-20](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-20), [UC-23](../../../00-GLOBAL/TRACEABILITY-MATRIX.md#uc-23).
-- Validasi dan keadaan kosong. Bukti gambar dan nomor sesuai rule server. Draft hilang/kedaluwarsa arahkan ke checkout.
-- Loading. Saat filter, submit atau mutasi AJAX berlangsung, tampilkan indikator dan pertahankan konteks halaman.
-- Error. Perlihatkan pesan validasi/status terbaru. Segarkan data jika aksi tidak sah atau sesi/draft kedaluwarsa. Cegah pengulangan mutasi tanpa mengetahui hasil.
-- Responsivitas dan perilaku UI. Form satu kolom pada viewport sempit dengan label dan pesan per field. Jaga fokus setelah validasi.
-- Rancangan target. PROPOSED instruksi gateway dan status hasil. Callback milik server. Jangan tampilkan sukses sebelum server konfirmasi.
+- Validasi dan keadaan kosong. Server memeriksa kepemilikan pesanan dan tenggat. Pesanan yang tidak dapat dibuka mengarahkan pelanggan ke keranjang.
+- Responsivitas dan perilaku UI. Ringkasan satu kolom dengan nama dan varian produk terbaca pada viewport sempit.
+- Status. Layar menampilkan hasil yang dikonfirmasi Server dan membatasi pembukaan sesi pembayaran sesuai tenggat pesanan.
 
-Sumber data awal. [`GET /payment`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-091). Aksi dan data pendukung. [`POST /payment/store`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-092).
+Sumber data. [`GET /payment?order={id}`](../../../01-SERVER/design/API-DESIGN/API-CURRENT.md#api-091).
 
 ## Halaman 10
 

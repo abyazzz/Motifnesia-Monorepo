@@ -1,28 +1,41 @@
 @extends('admin.layouts.mainLayout')
 
-@section('title', 'Status Pengiriman')
+@php
+    $isPaymentPage = request()->routeIs('admin.payments.index');
+    $isPackingPage = request()->routeIs('admin.packing.index');
+    $pageTitle = $isPaymentPage ? 'Pembayaran' : ($isPackingPage ? 'Pengemasan & Pengiriman' : 'Pesanan');
+    $canManage = ($canManageFulfillment ?? false) && ! $isPaymentPage;
+    if ($isPackingPage) {
+        $orders = $orders->filter(fn ($order) => $order->payment_status === 'verified');
+    }
+    $actions = [
+        $shipmentStatuses['packed'] ?? 3 => 'Tandai Dikemas',
+        $shipmentStatuses['in_transit'] ?? 4 => 'Tandai Dikirim',
+        $shipmentStatuses['delivered'] ?? 5 => 'Tandai Sampai',
+    ];
+@endphp
+
+@section('title', $pageTitle)
 
 @section('content')
-<div class="space-y-6" x-data="{ searchQuery: '', statusFilter: 'all' }">
+<div class="space-y-6">
     {{-- Search & Filter Bar --}}
-    <div class="glass-card rounded-2xl p-4 flex flex-col md:flex-row items-center gap-4 animate-fade-slide-up">
+    <div class="glass-card rounded-2xl p-4 flex flex-col md:flex-row items-center gap-4">
         <div class="relative flex-1 w-full group">
             <i class="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-amber-400 transition-colors"></i>
             <input type="text" 
                    id="searchOrder"
-                   x-model="searchQuery"
-                   @input="filterOrders()"
+                   oninput="filterOrders()"
                    placeholder="Cari nama pelanggan atau alamat..." 
-                   class="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-white/10 rounded-xl text-slate-200 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 placeholder-slate-500 transition-all text-sm">
+                   class="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-white/10 rounded-xl text-slate-200 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 placeholder-slate-500 transition-colors text-sm">
         </div>
         <div class="relative w-full md:w-64">
             <i class="ri-filter-3-line absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
             <select id="statusFilter" 
-                    x-model="statusFilter"
-                    @change="filterOrders()"
-                    class="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-white/10 rounded-xl text-slate-200 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 appearance-none transition-all text-sm">
+                    onchange="filterOrders()"
+                    class="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-white/10 rounded-xl text-slate-200 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 appearance-none transition-colors text-sm">
                 <option value="all" class="bg-slate-800">Semua Status</option>
-                @foreach($deliveryStatuses as $status)
+                @foreach($deliveryStatuses ?? [] as $status)
                     <option value="{{ $status->nama_status }}" class="bg-slate-800">{{ $status->nama_status }}</option>
                 @endforeach
             </select>
@@ -31,7 +44,7 @@
     </div>
 
     {{-- Orders Table --}}
-    <div class="glass-card rounded-3xl overflow-hidden animate-fade-slide-up" style="animation-delay: 0.1s;">
+    <div class="glass-card rounded-3xl overflow-hidden">
         <div class="overflow-x-auto custom-scrollbar pb-2">
             <table class="w-full text-left text-sm text-slate-300">
                 <thead class="text-xs uppercase bg-slate-800/50 text-slate-400 border-b border-white/5">
@@ -40,16 +53,30 @@
                         <th class="px-6 py-4 font-bold">Produk</th>
                         <th class="px-6 py-4 font-bold">Total</th>
                         <th class="px-6 py-4 font-bold">Alamat Pengiriman</th>
+                        <th class="px-6 py-4 font-bold">Bukti Pengiriman</th>
                         <th class="px-6 py-4 font-bold">Status</th>
+                        <th class="px-6 py-4 font-bold">Konfirmasi Pelanggan</th>
                         <th class="px-6 py-4 text-center rounded-tr-xl font-bold">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5">
                     @forelse($orders as $order)
+                        @php
+                            $workflow = $fulfillment[$order->id] ?? [];
+                            $nextStatus = $canManage ? ($workflow['next_status'] ?? null) : null;
+                            $canEditShipment = $canManage && ($workflow['can_save_shipment'] ?? false);
+                            $currentStatus = $order->deliveryStatus?->nama_status ?? 'Pending';
+                            $statusColor = [
+                                'Diproses' => 'text-sky-300 bg-sky-400/10',
+                                'Dikemas' => 'text-violet-300 bg-violet-400/10',
+                                'Dalam Perjalanan' => 'text-amber-300 bg-amber-400/10',
+                                'Sampai' => 'text-emerald-300 bg-emerald-400/10',
+                            ][$currentStatus] ?? 'text-slate-300 bg-slate-400/10';
+                        @endphp
                         <tr class="hover:bg-slate-700/50 transition-colors group order-row" 
                             data-customer="{{ $order->user->full_name ?? $order->user->name }}" 
                             data-address="{{ $order->alamat }}" 
-                            data-status="{{ $order->deliveryStatus->nama_status }}">
+                            data-status="{{ $currentStatus }}">
                             
                             <!-- Customer Info -->
                             <td class="px-6 py-4">
@@ -59,7 +86,9 @@
                                     </div>
                                     <div>
                                         <p class="font-bold text-white group-hover:text-amber-400 transition-colors">{{ $order->user->full_name ?? $order->user->name }}</p>
-                                        <p class="text-xs text-slate-500 font-mono mt-0.5">ORD-#{{ str_pad($order->id, 5, '0', STR_PAD_LEFT) }}</p>
+                                        <p class="text-xs text-slate-500 font-mono mt-0.5 break-all">
+                                            {{ $order->order_number ?? 'ORD-#'.str_pad($order->id, 5, '0', STR_PAD_LEFT) }}
+                                        </p>
                                     </div>
                                 </div>
                             </td>
@@ -69,7 +98,12 @@
                                 <div class="space-y-2">
                                     @foreach($order->orderItems as $item)
                                         <div class="flex justify-between items-start text-xs">
-                                            <p class="text-slate-300 line-clamp-1 max-w-[150px]"><span class="text-amber-500 mr-1">•</span> {{ $item->nama_produk }}</p>
+                                            <div>
+                                                <p class="text-slate-300">{{ $item->nama_produk }}</p>
+                                                @if($item->ukuran)
+                                                    <p class="text-slate-400">Lengan {{ ucfirst($item->jenis_lengan) }} · {{ $item->ukuran }}</p>
+                                                @endif
+                                            </div>
                                             <p class="text-slate-500 whitespace-nowrap ml-2">x{{ $item->qty }}</p>
                                         </div>
                                     @endforeach
@@ -79,19 +113,25 @@
                             <!-- Total -->
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <p class="font-bold text-emerald-400">Rp {{ number_format($order->total_bayar, 0, ',', '.') }}</p>
+                                @if($isPaymentPage && $order->metodePembayaran)
+                                    <p class="mt-1 text-xs text-slate-400">{{ $order->metodePembayaran->nama_pembayaran }}</p>
+                                @endif
                                 @if(($order->voucher_discount ?? 0) > 0)
                                     <p class="text-[11px] text-emerald-300 mt-1">Voucher {{ $order->voucher_code }}: -Rp {{ number_format($order->voucher_discount, 0, ',', '.') }}</p>
                                 @endif
                                 @php
                                     $paymentStatus = $order->payment_status ?? 'waiting_verification';
+                                    $isMidtrans = filled($order->midtrans_channel);
+                                    $canVerifyManually = ! $isMidtrans && in_array($paymentStatus, ['waiting_verification', 'verified', 'rejected'], true);
                                 @endphp
-                                @can('is-finance')
+                                @if($isPaymentPage && $canVerifyManually)
                                 <select class="payment-dropdown mt-3 w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-xs font-bold focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 cursor-pointer
                                     {{ $paymentStatus === 'verified' ? 'text-emerald-400' : '' }}
                                     {{ $paymentStatus === 'rejected' ? 'text-red-400' : '' }}
                                     {{ $paymentStatus === 'waiting_verification' ? 'text-amber-400' : '' }}"
                                     data-order-id="{{ $order->id }}">
                                     @foreach($paymentStatuses as $value => $label)
+                                        @continue(! in_array($value, ['waiting_verification', 'verified', 'rejected'], true))
                                         <option value="{{ $value }}" @selected($paymentStatus === $value) class="bg-slate-800 text-slate-300">{{ $label }}</option>
                                     @endforeach
                                 </select>
@@ -100,11 +140,14 @@
                                     {{ $paymentStatus === 'verified' ? 'text-emerald-400' : '' }}
                                     {{ $paymentStatus === 'rejected' ? 'text-red-400' : '' }}
                                     {{ $paymentStatus === 'waiting_verification' ? 'text-amber-400' : '' }}">
-                                    {{ $paymentStatuses[$paymentStatus] ?? $paymentStatus }}
+                                    {{ $isMidtrans && $paymentStatus === 'verified' ? 'Lunas · Midtrans' : ($paymentStatuses[$paymentStatus] ?? $paymentStatus) }}
                                 </div>
-                                @endcan
-                                @if($order->payment_note)
-                                    <p class="text-[11px] text-slate-500 mt-1">{{ Str::limit($order->payment_note, 40) }}</p>
+                                @endif
+                                @if($isPaymentPage && $isMidtrans && $order->payment_number)
+                                    <p class="mt-1 break-all text-[11px] text-slate-400">{{ $order->payment_number }}</p>
+                                @endif
+                                @if($isPaymentPage && $order->payment_note)
+                                    <p class="text-[11px] text-slate-400 mt-1">{{ $order->payment_note }}</p>
                                 @endif
                             </td>
 
@@ -113,96 +156,62 @@
                                 {{ Str::limit($order->alamat, 60) }}
                             </td>
 
-                            <!-- Status -->
                             <td class="px-6 py-4">
-                                @php
-                                    $currentStatus = $order->deliveryStatus->nama_status;
-                                    $paymentVerified = $paymentStatus === 'verified';
-                                    $shippingUpdateDisabled = ! $paymentVerified && (int) $order->delivery_status_id === $pendingDeliveryStatusId;
-                                @endphp
-                                @can('is-kasir')
-                                <div class="relative group/select">
-                                    <select class="status-dropdown w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-xs font-bold focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 cursor-pointer appearance-none
-                                        {{ $currentStatus == 'Pending' ? 'text-slate-400' : '' }}
-                                        {{ $currentStatus == 'Diproses' ? 'text-blue-400' : '' }}
-                                        {{ $currentStatus == 'Dikemas' ? 'text-purple-400' : '' }}
-                                        {{ $currentStatus == 'Dalam Perjalanan' ? 'text-amber-400' : '' }}
-                                        {{ $currentStatus == 'Sampai' ? 'text-emerald-400' : '' }}" 
-                                            data-order-id="{{ $order->id }}"
-                                            data-current-status="{{ $order->delivery_status_id }}"
-                                            aria-label="Status pengiriman pesanan {{ $order->id }}"
-                                            @if(! $paymentVerified) aria-describedby="shipping-note-{{ $order->id }}" @endif
-                                            @disabled($shippingUpdateDisabled)>
-                                        @foreach($deliveryStatuses as $status)
-                                            <option value="{{ $status->id }}"
-                                                    @selected($order->delivery_status_id == $status->id)
-                                                    @disabled(! $paymentVerified && (int) $status->id !== $pendingDeliveryStatusId)
-                                                    class="bg-slate-800 text-slate-300">
-                                                {{ $status->nama_status }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    <i class="ri-arrow-down-s-line absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"></i>
-                                </div>
-                                @if(! $paymentVerified)
-                                    <p id="shipping-note-{{ $order->id }}" class="mt-2 text-xs text-amber-300">
-                                        @can('is-finance')
-                                            Pilih Terverifikasi, lalu klik Update Pembayaran untuk membuka semua status pengiriman.
-                                        @else
-                                            Finance perlu memverifikasi pembayaran sebelum status pengiriman dapat dilanjutkan.
-                                        @endcan
-                                    </p>
-                                @endif
+                                @if ($order->shipment || $canEditShipment)
+                                    <button type="button" data-shipment-order="{{ $order->id }}" onclick="openShipment(this)"
+                                            class="whitespace-nowrap rounded-lg bg-slate-700/60 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-slate-700">
+                                        {{ $order->shipment ? 'Lihat Bukti Pengiriman' : 'Bukti Pengiriman' }}
+                                    </button>
+                                    @include('admin.components.shipment-dialog', ['canEditShipment' => $canEditShipment])
+                                @elseif ($canManage)
+                                    <button type="button" disabled class="whitespace-nowrap rounded-lg bg-slate-700/40 px-3 py-2 text-xs font-bold text-slate-400">
+                                        Bukti Pengiriman
+                                    </button>
                                 @else
-                                <div class="px-3 py-2 text-xs font-bold
-                                    {{ $currentStatus == 'Pending' ? 'text-slate-400' : '' }}
-                                    {{ $currentStatus == 'Diproses' ? 'text-blue-400' : '' }}
-                                    {{ $currentStatus == 'Dikemas' ? 'text-purple-400' : '' }}
-                                    {{ $currentStatus == 'Dalam Perjalanan' ? 'text-amber-400' : '' }}
-                                    {{ $currentStatus == 'Sampai' ? 'text-emerald-400' : '' }}">
-                                    {{ $currentStatus }}
-                                </div>
-                                @endcan
-                                <div class="mt-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider
-                                    {{ $currentStatus == 'Pending' ? 'text-slate-500' : '' }}
-                                    {{ $currentStatus == 'Diproses' ? 'text-blue-500' : '' }}
-                                    {{ $currentStatus == 'Dikemas' ? 'text-purple-500' : '' }}
-                                    {{ $currentStatus == 'Dalam Perjalanan' ? 'text-amber-500' : '' }}
-                                    {{ $currentStatus == 'Sampai' ? 'text-emerald-500' : '' }}">
-                                    @if($currentStatus == 'Pending') <i class="ri-time-line text-sm"></i> PENDING
-                                    @elseif($currentStatus == 'Diproses') <i class="ri-settings-2-line text-sm"></i> DIPROSES
-                                    @elseif($currentStatus == 'Dikemas') <i class="ri-box-3-line text-sm"></i> DIKEMAS
-                                    @elseif($currentStatus == 'Dalam Perjalanan') <i class="ri-truck-line text-sm"></i> JALAN
-                                    @elseif($currentStatus == 'Sampai') <i class="ri-checkbox-circle-line text-sm"></i> SAMPAI
-                                    @endif
-                                </div>
+                                    <span class="text-xs text-slate-400">Belum diunggah</span>
+                                @endif
+                            </td>
+
+                            <td class="px-6 py-4">
+                                <span class="inline-block whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold {{ $statusColor }}">{{ $currentStatus }}</span>
+                            </td>
+
+                            <td class="px-6 py-4 text-xs">
+                                <span class="{{ $order->customer_confirmed_at ? 'text-emerald-300' : 'text-slate-400' }}">
+                                    {{ $order->customer_confirmed_at ? 'Sudah dikonfirmasi' : 'Belum dikonfirmasi' }}
+                                </span>
                             </td>
 
                             <!-- Actions -->
                             <td class="px-6 py-4">
                                 <div class="flex items-center justify-center gap-2">
-                                    @can('is-finance')
+                                    @if($isPaymentPage && $canVerifyManually)
+                                    @if($order->payment_proof)
                                     <button onclick="showPaymentProof('{{ $order->payment_number }}', '{{ $order->payment_proof ? route('admin.orders.payment.proof', $order->id) : '' }}')"
-                                            class="p-2 bg-blue-500/10 hover:bg-blue-500 text-blue-400 hover:text-white rounded-lg transition-all" title="Bukti Pembayaran">
+                                            class="p-2 bg-blue-500/10 hover:bg-blue-500 text-blue-400 hover:text-white rounded-lg transition-colors" title="Bukti Pembayaran">
                                         <i class="ri-bank-card-line text-lg"></i>
                                     </button>
+                                    @endif
                                     <button onclick="updatePaymentStatus({{ $order->id }})"
-                                            class="p-2 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-white rounded-lg transition-all" title="Update Pembayaran" aria-label="Update Pembayaran">
+                                            class="p-2 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-white rounded-lg transition-colors" title="Update Pembayaran" aria-label="Update Pembayaran">
                                         <i class="ri-shield-check-line text-lg"></i>
                                     </button>
-                                    @endcan
-                                    @can('is-kasir')
-                                    <button onclick="updateStatus({{ $order->id }})" @disabled($shippingUpdateDisabled)
-                                            class="p-2 bg-amber-500/10 enabled:hover:bg-amber-500 text-amber-400 enabled:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed rounded-lg transition-all" title="Update Status" aria-label="Update Status">
-                                        <i class="ri-save-3-line text-lg"></i>
-                                    </button>
-                                    @endcan
+                                    @endif
+                                    @if ($nextStatus)
+                                        <button type="button" data-status-url="{{ route('admin.orders.status.update', $order->id) }}"
+                                                data-next-status="{{ $nextStatus }}" onclick="updateStatus(this)"
+                                                class="whitespace-nowrap rounded-lg bg-amber-400/10 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/20 disabled:opacity-50">
+                                            {{ $actions[$nextStatus] }}
+                                        </button>
+                                    @elseif ($canEditShipment && ! $order->shipment)
+                                        <span class="text-xs text-slate-400">Unggah bukti untuk mengirim</span>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr id="defaultEmptyRow">
-                            <td colspan="6" class="px-6 py-16 text-center text-slate-500">
+                            <td colspan="8" class="px-6 py-16 text-center text-slate-500">
                                 <i class="ri-truck-line text-5xl block mb-3 text-slate-600"></i>
                                 <p class="font-medium text-lg text-slate-400">Belum Ada Pesanan</p>
                             </td>
@@ -219,8 +228,8 @@
         </div>
     </div>
 <!-- Payment Proof Modal -->
-<div id="paymentProofModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="glass-card max-w-lg w-full rounded-3xl overflow-hidden border border-white/10 animate-scale-up" style="background:#1e293b;">
+<div id="paymentProofModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center p-4">
+    <div class="glass-card max-w-lg w-full rounded-3xl overflow-hidden border border-white/10" style="background:#1e293b;">
         <div class="flex justify-between items-center px-6 py-4 border-b border-white/5">
             <h3 class="font-bold text-white font-['Plus_Jakarta_Sans']">Bukti Pembayaran</h3>
             <button onclick="closePaymentProof()" class="text-slate-400 hover:text-white text-xl">
@@ -241,17 +250,18 @@
 </div>
 
 <!-- Toast Notification -->
-<div id="toast" role="status" class="fixed top-24 right-6 bg-emerald-600 text-white px-6 py-4 rounded-xl shadow-2xl transform translate-x-full transition-transform duration-300 z-50 flex items-center gap-3 border border-emerald-500/50">
-    <i class="ri-checkbox-circle-fill text-xl"></i>
-    <span id="toastMsg" class="font-medium font-['Plus_Jakarta_Sans']"></span>
+<div id="toast" role="status" hidden class="fixed top-24 right-6 bg-emerald-600 text-white px-6 py-4 rounded-xl shadow-2xl z-50 border border-emerald-500/50">
+    <div class="flex items-center gap-3">
+        <i class="ri-checkbox-circle-fill text-xl"></i>
+        <span id="toastMsg" class="font-medium font-['Plus_Jakarta_Sans']"></span>
+    </div>
 </div>
 
 @push('scripts')
 <script>
 function filterOrders() {
-    const component = document.querySelector('[x-data]').__x.$data;
-    const searchTerm = component.searchQuery.toLowerCase();
-    const selectedStatus = component.statusFilter;
+    const searchTerm = document.getElementById('searchOrder').value.trim().toLowerCase();
+    const selectedStatus = document.getElementById('statusFilter').value;
     const rows = document.querySelectorAll('.order-row');
     let visibleCount = 0;
     
@@ -286,6 +296,7 @@ function filterOrders() {
     }
 }
 
+let toastTimer;
 function showToast(message, type = 'success') {
     const toast = document.getElementById('toast');
     const isError = type === 'error';
@@ -296,8 +307,9 @@ function showToast(message, type = 'success') {
     toast.querySelector('i').className = isError ? 'ri-error-warning-fill text-xl' : 'ri-checkbox-circle-fill text-xl';
     document.getElementById('toastMsg').textContent = message;
 
-    setTimeout(() => toast.classList.remove('translate-x-full'), 100);
-    setTimeout(() => toast.classList.add('translate-x-full'), 3000);
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 3000);
 }
 
 function showPaymentProof(paymentNumber, proofUrl) {
@@ -325,41 +337,78 @@ function closePaymentProof() {
     document.getElementById('paymentProofModal').classList.add('hidden');
 }
 
-function updateStatus(orderId) {
-    const dropdown = document.querySelector(`.status-dropdown[data-order-id="${orderId}"]`);
-    if (dropdown.disabled || dropdown.selectedOptions[0]?.disabled) {
-        showToast('Verifikasi pembayaran dulu sebelum status pengiriman dilanjutkan.', 'error');
-        return;
+async function updateStatus(button) {
+    button.disabled = true;
+    try {
+        const response = await fetch(button.dataset.statusUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({ delivery_status_id: Number(button.dataset.nextStatus) })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            showToast(data.message || 'Gagal memperbarui status.', 'error');
+            button.disabled = false;
+            return;
+        }
+        location.reload();
+    } catch {
+        showToast('Terjadi kesalahan koneksi.', 'error');
+        button.disabled = false;
     }
-    const statusId = dropdown.value;
-    
-    fetch(`/admin/order-status/${orderId}/update`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': '{{ csrf_token() }}',
-            'Accept': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest'
-        },
-        body: JSON.stringify({
-            delivery_status_id: statusId
-        })
-    })
-    .then(async response => {
+}
+
+function openShipment(button) {
+    const dialog = document.getElementById('shipment-' + button.dataset.shipmentOrder);
+    const form = dialog.querySelector('[data-shipment-form]');
+    const edit = dialog.querySelector('[data-edit-shipment]');
+    if (edit) {
+        dialog.querySelector('[data-shipment-details]').hidden = false;
+        edit.hidden = false;
+        form.hidden = true;
+        form.reset();
+        form.querySelector('[data-shipment-error]').hidden = true;
+    }
+    dialog.showModal();
+}
+
+function editShipment(button) {
+    const dialog = button.closest('dialog');
+    dialog.querySelector('[data-shipment-details]').hidden = true;
+    const form = dialog.querySelector('[data-shipment-form]');
+    form.hidden = false;
+    form.querySelector('[name="recipient_name"]').focus();
+    button.hidden = true;
+}
+
+async function saveShipment(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"]');
+    const error = form.querySelector('[data-shipment-error]');
+    button.disabled = true;
+    error.hidden = true;
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            headers: { 'Accept': 'application/json' },
+            body: new FormData(form)
+        });
         const data = await response.json();
         if (response.ok && data.success) {
-            showToast('Status berhasil diperbarui!');
-            setTimeout(() => location.reload(), 1500);
-        } else {
-            dropdown.value = dropdown.dataset.currentStatus;
-            const message = response.status < 500 ? data.message : null;
-            showToast(message || 'Gagal memperbarui status.', 'error');
+            location.reload();
+            return;
         }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        showToast('Terjadi kesalahan koneksi.', 'error');
-    });
+        error.textContent = Object.values(data.errors || {}).flat().join(' ') || data.message || 'Bukti pengiriman belum tersimpan.';
+    } catch {
+        error.textContent = 'Bukti pengiriman belum tersimpan. Silakan coba lagi.';
+    }
+    error.hidden = false;
+    button.disabled = false;
 }
 
 function updatePaymentStatus(orderId) {

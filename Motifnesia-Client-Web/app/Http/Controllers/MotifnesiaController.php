@@ -8,6 +8,7 @@ use App\Support\Viewer;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class MotifnesiaController
 {
@@ -15,6 +16,12 @@ class MotifnesiaController
         'auth.login' => 'auth.login',
         'auth.register' => 'auth.register',
         'auth.forgot' => 'auth.forgot',
+    ];
+
+    private const ADMIN_PAGES = [
+        'admin.payments.index' => ['is-finance', 'admin/order-status', 'admin.pages.orderStatus'],
+        'admin.packing.index' => ['is-gudang', 'admin/order-status', 'admin.pages.packing'],
+        'admin.warehouse-reports.index' => ['is-gudang', 'admin/warehouse', 'admin.pages.warehouse.reports'],
     ];
 
     public function __invoke(Request $request, MotifnesiaApi $api)
@@ -33,7 +40,18 @@ class MotifnesiaController
         $session = $request->session();
         $token = $session->get('motifnesia_token');
         $name = $request->route()->getName();
-        $path = $request->path();
+        $adminPage = self::ADMIN_PAGES[$name] ?? null;
+        if (! $token && ($adminPage || in_array($name, ['admin.return-inspections.index', 'admin.refunds.index'], true))) {
+            return redirect()->route('auth.login');
+        }
+
+        $path = match ($name) {
+            'customer.checkout.index', 'customer.checkout.store' => 'checkout/midtrans',
+            default => $adminPage[1] ?? $request->path(),
+        };
+        if ($name === 'admin.warehouse-reports.index' && $request->query('tab') === 'procurements') {
+            $path = 'admin/stock-procurements';
+        }
 
         if ($name === 'home' || isset(self::AUTH_VIEWS[$name])) {
             if ($token) {
@@ -43,7 +61,7 @@ class MotifnesiaController
                 } else {
                     abort_unless($response->successful(), 503, 'Sesi Motifnesia tidak dapat diperiksa.');
 
-                    return redirect(MotifnesiaApi::localPath($response->json('viewer.home')) ?? '/homePage');
+                    return redirect($this->viewerHome($response->json('viewer') ?? []));
                 }
             }
 
@@ -67,10 +85,12 @@ class MotifnesiaController
 
         $contentType = $response->header('Content-Type');
         if (! str_contains($contentType, 'json')) {
-            $isDownload = $name === 'admin.reports.export';
-            $isProof = in_array($name, ['admin.orders.payment.proof', 'admin.returns.proof', 'customer.returns.proof'], true)
+            $isDocument = $name === 'admin.reports.export'
+                || ($name === 'admin.stock-procurements.po' && $contentType === 'application/pdf');
+            $isProof = in_array($name, ['admin.orders.payment.proof', 'admin.returns.proof', 'customer.returns.proof',
+                'admin.orders.shipment.photo', 'customer.orders.shipment.photo'], true)
                 && in_array($contentType, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true);
-            abort_unless($response->successful() && ($isDownload || $isProof), 502);
+            abort_unless($response->successful() && ($isDocument || $isProof), 502);
 
             return response($response->body(), $response->status(), [
                 'Content-Type' => $contentType,
@@ -85,16 +105,28 @@ class MotifnesiaController
             $session->regenerate();
             $session->put('motifnesia_token', $payload['token']);
 
-            return redirect(MotifnesiaApi::localPath($payload['viewer']['home']) ?? '/homePage')
+            return redirect($this->viewerHome($payload['viewer'] ?? []))
                 ->with('success', $payload['message'] ?? 'Berhasil login!');
         }
 
-        if ($response->successful() && isset($payload['page'])) {
+        if ($response->successful() && ($adminPage || isset($payload['page']))) {
             if (isset($payload['viewer'])) {
                 Auth::guard()->setUser(new Viewer($payload['viewer']));
             }
 
-            return response()->view($payload['page'], PageData::decode($payload['data']))
+            if ($adminPage) {
+                abort_unless(Gate::allows($adminPage[0]), 403);
+            }
+
+            if ($name === 'admin.orders.status' && ! Gate::allows('is-kasir')) {
+                return match ($payload['viewer']['admin_role'] ?? null) {
+                    'gudang' => redirect()->route('admin.packing.index'),
+                    'finance' => redirect()->route('admin.payments.index'),
+                    default => abort(403),
+                };
+            }
+
+            return response()->view($adminPage[2] ?? $payload['page'], PageData::decode($payload['data'] ?? []))
                 ->header('Cache-Control', 'no-store');
         }
 
@@ -107,6 +139,9 @@ class MotifnesiaController
         }
 
         $target = MotifnesiaApi::localPath($payload['redirect'] ?? null);
+        if ($name === 'admin.stock-procurements.store' && $response->successful() && isset($payload['flash']['success'])) {
+            $target = route('admin.stock-procurements.index', absolute: false);
+        }
         if ($target || $response->unprocessableEntity() || ($name === 'auth.doLogin' && $response->forbidden())) {
             $redirect = redirect($target ?? $api->previousPath($request))->with($payload['flash'] ?? []);
             if (! $response->successful()) {
@@ -128,5 +163,18 @@ class MotifnesiaController
         }
 
         abort($response->serverError() ? 502 : $response->status());
+    }
+
+    private function viewerHome(array $viewer): string
+    {
+        if (($viewer['role'] ?? null) === 'admin') {
+            return match ($viewer['admin_role'] ?? null) {
+                'kasir' => '/admin/order-status',
+                'finance' => '/admin/payments',
+                default => MotifnesiaApi::localPath($viewer['home'] ?? null) ?? '/admin/notifications',
+            };
+        }
+
+        return MotifnesiaApi::localPath($viewer['home'] ?? null) ?? '/homePage';
     }
 }

@@ -13,6 +13,7 @@ class StockOpname extends Model
         'opname_number',
         'produk_id',
         'ukuran',
+        'jenis_lengan',
         'system_stock_before',
         'warehouse_stock_before',
         'system_stock_after',

@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Produk;
+use App\Services\ProductPhotoService;
+use App\Services\ProductService;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -76,7 +79,7 @@ class ApiProductController extends Controller
     {
         try {
             // Cari produk by ID
-            $product = Produk::where('is_active', true)->find($id);
+            $product = Produk::with('photos')->where('is_active', true)->find($id);
 
             // Cek apakah produk ditemukan
             if (!$product) {
@@ -90,7 +93,7 @@ class ApiProductController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Detail produk berhasil diambil',
-                'data' => $product
+                'data' => $product->toArray() + ['photo_gallery' => $product->photoGallery()]
             ], 200);
 
         } catch (\Exception $e) {
@@ -120,9 +123,9 @@ class ApiProductController extends Controller
      *   - ukuran (optional)
      *   - jenis_lengan (optional)
      *   - diskon_persen (optional, 0-100)
-     *   - image (optional, file gambar)
+     *   - images[] (1–5 files) or image (one legacy file)
      */
-    public function store(Request $request)
+    public function store(Request $request, ProductPhotoService $photoService, ProductService $productService)
     {
         try {
             // Validasi input
@@ -130,7 +133,9 @@ class ApiProductController extends Controller
                 'name' => 'required|string|max:255',
                 'description' => 'required|string',
                 'price' => 'required|numeric|min:0',
-                'stock' => 'required|integer|min:0',
+                'stock' => 'required_without:variant_stocks|nullable|integer|min:0',
+                'size_stocks' => 'nullable|array:S,M,L,XL',
+                'size_stocks.*' => 'nullable|integer|min:0',
                 'category' => 'required|string',
                 'material' => 'nullable|string',
                 'process' => 'nullable|string',
@@ -139,8 +144,7 @@ class ApiProductController extends Controller
                 'ukuran' => 'nullable|string',
                 'jenis_lengan' => 'nullable|string',
                 'diskon_persen' => 'nullable|integer|min:0|max:100',
-                'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048', // Max 2MB
-            ]);
+            ] + ProductService::variantStockRules() + ProductPhotoService::rules(creating: true));
 
             // Jika validasi gagal, return error
             if ($validator->fails()) {
@@ -151,26 +155,16 @@ class ApiProductController extends Controller
                 ], 422); // 422 = Unprocessable Entity
             }
 
-            // Handle upload gambar (jika ada)
-            $gambarPath = null;
-            if ($request->hasFile('image')) {
-                $image = $request->file('image');
-                $imageName = $image->hashName();
-                $image->move(public_path('images/products'), $imageName);
-                $gambarPath = 'images/products/' . $imageName;
-            }
-
             // Kalkulasi harga diskon
             $diskonPersen = $request->input('diskon_persen', 0);
             $harga = $request->input('price');
             $hargaDiskon = $harga - ($harga * $diskonPersen / 100);
 
             // Buat produk baru
-            $product = Produk::create([
+            $attributes = [
                 'nama_produk' => $request->name,
                 'deskripsi' => $request->description,
                 'harga' => $harga,
-                'stok' => $request->stock,
                 'kategori' => $request->category,
                 'material' => $request->material,
                 'proses' => $request->process,
@@ -180,9 +174,13 @@ class ApiProductController extends Controller
                 'jenis_lengan' => $request->jenis_lengan,
                 'diskon_persen' => $diskonPersen,
                 'harga_diskon' => $hargaDiskon,
-                'gambar' => $gambarPath,
                 'is_active' => true,
-            ]);
+            ];
+            $data = $validator->validated();
+            $product = $photoService->save(new Produk, $data, function (Produk $product) use ($attributes, $data, $productService) {
+                $product->fill($attributes)->save();
+                $productService->initializeVariantStocks($product, $productService->normalizeVariantStocks($data));
+            });
 
             // Return success response dengan data produk yang baru dibuat
             return response()->json([
@@ -191,6 +189,8 @@ class ApiProductController extends Controller
                 'data' => $product
             ], 201); // 201 = Created
 
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
@@ -207,7 +207,7 @@ class ApiProductController extends Controller
      * Endpoint: PUT/PATCH /api/products/{id}
      * Body: sama seperti create (tapi semua optional)
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, $id, ProductPhotoService $photoService, ProductService $productService)
     {
         try {
             // Cari produk by ID
@@ -227,6 +227,8 @@ class ApiProductController extends Controller
                 'description' => 'nullable|string',
                 'price' => 'nullable|numeric|min:0',
                 'stock' => 'nullable|integer|min:0',
+                'size_stocks' => 'nullable|array:S,M,L,XL',
+                'size_stocks.*' => 'nullable|integer|min:0',
                 'category' => 'nullable|string',
                 'material' => 'nullable|string',
                 'process' => 'nullable|string',
@@ -235,8 +237,7 @@ class ApiProductController extends Controller
                 'ukuran' => 'nullable|string',
                 'jenis_lengan' => 'nullable|string',
                 'diskon_persen' => 'nullable|integer|min:0|max:100',
-                'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
-            ]);
+            ] + ProductService::variantStockRules() + ProductPhotoService::rules());
 
             if ($validator->fails()) {
                 return response()->json([
@@ -246,63 +247,45 @@ class ApiProductController extends Controller
                 ], 422);
             }
 
-            // Handle upload gambar baru (jika ada)
-            if ($request->hasFile('image')) {
-                // Hapus gambar lama jika ada
-                if ($product->gambar && file_exists(public_path($product->gambar))) {
-                    unlink(public_path($product->gambar));
+            $data = $validator->validated();
+            $product = $photoService->save($product, $data, function (Produk $product) use ($request, $data, $productService) {
+                $productService->validateStockUnchanged($product, $data);
+                // Update field yang ada di request
+                if ($request->has('name')) {
+                    $product->nama_produk = $request->name;
+                }
+                if ($request->has('description')) {
+                    $product->deskripsi = $request->description;
+                }
+                if ($request->has('price')) {
+                    $product->harga = $request->price;
+                }
+                if ($request->has('category')) {
+                    $product->kategori = $request->category;
+                }
+                if ($request->has('material')) {
+                    $product->material = $request->material;
+                }
+                if ($request->has('process')) {
+                    $product->proses = $request->process;
+                }
+                if ($request->has('sku')) {
+                    $product->sku = $request->sku;
+                }
+                if ($request->has('tags')) {
+                    $product->tags = $request->tags;
+                }
+                if ($request->has('diskon_persen')) {
+                    $product->diskon_persen = $request->diskon_persen;
                 }
 
-                // Upload gambar baru
-                $image = $request->file('image');
-                $imageName = $image->hashName();
-                $image->move(public_path('images/products'), $imageName);
-                $product->gambar = 'images/products/' . $imageName;
-            }
+                // Kalkulasi ulang harga diskon
+                $product->harga_diskon = $product->harga - ($product->harga * $product->diskon_persen / 100);
 
-            // Update field yang ada di request
-            if ($request->has('name')) {
-                $product->nama_produk = $request->name;
-            }
-            if ($request->has('description')) {
-                $product->deskripsi = $request->description;
-            }
-            if ($request->has('price')) {
-                $product->harga = $request->price;
-            }
-            if ($request->has('stock')) {
-                $product->stok = $request->stock;
-            }
-            if ($request->has('category')) {
-                $product->kategori = $request->category;
-            }
-            if ($request->has('material')) {
-                $product->material = $request->material;
-            }
-            if ($request->has('process')) {
-                $product->proses = $request->process;
-            }
-            if ($request->has('sku')) {
-                $product->sku = $request->sku;
-            }
-            if ($request->has('tags')) {
-                $product->tags = $request->tags;
-            }
-            if ($request->has('ukuran')) {
-                $product->ukuran = $request->ukuran;
-            }
-            if ($request->has('jenis_lengan')) {
-                $product->jenis_lengan = $request->jenis_lengan;
-            }
-            if ($request->has('diskon_persen')) {
-                $product->diskon_persen = $request->diskon_persen;
-            }
-
-            // Kalkulasi ulang harga diskon
-            $product->harga_diskon = $product->harga - ($product->harga * $product->diskon_persen / 100);
-
-            // Save perubahan
-            $product->save();
+                // Save perubahan
+                $product->save();
+                $productService->updateVariantSkus($product);
+            });
 
             // Return success response
             return response()->json([
@@ -311,6 +294,8 @@ class ApiProductController extends Controller
                 'data' => $product
             ], 200);
 
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,

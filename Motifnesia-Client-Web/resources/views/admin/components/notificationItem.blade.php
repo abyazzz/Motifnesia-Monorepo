@@ -2,7 +2,7 @@
     $isMembershipNotification = str_starts_with($notification->type, 'membership_') || in_array($notification->type, ['member_new_product', 'member_special_promo'], true);
 @endphp
 
-<div class="glass-card rounded-2xl p-5 flex flex-col sm:flex-row gap-4 group relative overflow-hidden transition-all hover:border-white/20 {{ !$notification->is_read ? 'bg-slate-800/80 border-l-4 border-l-amber-500' : 'bg-slate-800/30 opacity-75' }}">
+<div class="glass-card rounded-2xl p-5 flex flex-col sm:flex-row gap-4 group relative overflow-hidden transition-colors hover:border-white/20 {{ !$notification->is_read ? 'bg-slate-800/80 border-l-4 border-l-amber-500' : 'bg-slate-800/30 opacity-75' }}">
     <!-- Icon -->
     <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border border-white/10
         @if($notification->type === 'order') bg-blue-500/10 text-blue-400
@@ -51,15 +51,15 @@
     </div>
 
     <!-- Actions -->
-    <div class="flex sm:flex-col gap-2 justify-center sm:opacity-0 group-hover:opacity-100 transition-opacity absolute right-4 top-1/2 -translate-y-1/2 sm:static sm:translate-y-0">
-        <button onclick="toggleRead({{ $notification->id }})" class="w-8 h-8 rounded-lg bg-slate-900 border border-white/10 text-slate-400 hover:text-white hover:bg-slate-700 flex items-center justify-center transition-all" title="{{ $notification->is_read ? 'Tandai belum dibaca' : 'Tandai sudah dibaca' }}">
+    <div class="flex sm:flex-col gap-2 justify-center sm:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 absolute right-4 top-1/2 -translate-y-1/2 sm:static sm:translate-y-0">
+        <button onclick="toggleRead({{ $notification->id }})" class="w-8 h-8 rounded-lg bg-slate-900 border border-white/10 text-slate-400 hover:text-white hover:bg-slate-700 flex items-center justify-center transition-colors" title="{{ $notification->is_read ? 'Tandai belum dibaca' : 'Tandai sudah dibaca' }}">
             @if($notification->is_read)
                 <i class="ri-mail-unread-line"></i>
             @else
                 <i class="ri-mail-check-line text-emerald-400"></i>
             @endif
         </button>
-        <button onclick="deleteNotification({{ $notification->id }})" class="w-8 h-8 rounded-lg bg-slate-900 border border-white/10 text-slate-400 hover:text-red-400 hover:bg-red-500/10 hover:border-red-500/20 flex items-center justify-center transition-all" title="Hapus notifikasi">
+        <button onclick="deleteNotification({{ $notification->id }})" class="w-8 h-8 rounded-lg bg-slate-900 border border-white/10 text-slate-400 hover:text-red-400 hover:bg-red-500/10 hover:border-red-500/20 flex items-center justify-center transition-colors" title="Hapus notifikasi">
             <i class="ri-delete-bin-line"></i>
         </button>
     </div>

@@ -1,0 +1,259 @@
+classDiagram
+    %% TARGET / PROPOSED: ringkasan konsep bisnis, bukan inventaris class aktual.
+    %% Method menyatakan tanggung jawab; penempatannya pada model atau service belum final.
+    %% Lihat README untuk cakupan UC, penyederhanaan, dan keputusan yang masih terbuka.
+    direction LR
+
+    class User {
+        +id
+        +nama
+        +email
+        +peran
+        +statusAkun
+        +daftar()
+        +masuk()
+        +keluar()
+        +resetKataSandi()
+        +lihatProfil()
+        +ubahProfil()
+        +kelolaAkun()
+        +kelolaFavorit()
+        +daftarMembership()
+        +kelolaProgramMembership()
+    }
+    class UserAddress {
+        +id
+        +alamat
+        +utama
+        +tambah()
+        +ubah()
+        +hapus()
+        +jadikanUtama()
+    }
+    class Produk {
+        +id
+        +nama
+        +harga
+        +status
+        +lihatKatalog()
+        +cariDanFilter()
+        +lihatDetailDanUlasan()
+        +kelolaProduk()
+    }
+    class ProductSizeStock {
+        +id
+        +ukuran
+        +stokTersedia
+        +lihatStok()
+        +periksaKetersediaan()
+    }
+    class ShoppingCard {
+        +id
+        +jumlah
+        +tambahItem()
+        +ubahJumlah()
+        +hapusItem()
+    }
+    class Order {
+        +id
+        +nomor
+        +status
+        +total
+        +batasPembayaran
+        +checkout()
+        +lihatRiwayatDanDetail()
+        +ajukanPembatalan()
+        +prosesPembatalan()
+    }
+    class OrderItem {
+        +id
+        +jumlah
+        +hargaSatuan
+        +hitungSubtotal()
+    }
+    class PaymentAttempt {
+        +id
+        +referensiGateway
+        +status
+        +jumlah
+        +mulaiPembayaran()
+        +validasiNotifikasi()
+        +catatHasilPembayaran()
+    }
+    class Shipment {
+        +id
+        +ekspedisi
+        +nomorResi
+        +status
+        +catatPengemasan()
+        +catatPengiriman()
+        +konfirmasiPenerimaan()
+    }
+    class StockReservation {
+        +id
+        +jumlah
+        +status
+        +kedaluwarsaPada
+        +reservasiStok()
+        +lepaskanStok()
+    }
+    class Supplier {
+        +id
+        +nama
+        +kontak
+        +tambahSupplier()
+        +kelolaSupplier()
+    }
+    class StockProcurement {
+        +id
+        +nomorPO
+        +status
+        +buatPengadaan()
+        +kelolaPengadaan()
+        +buatDokumenPO()
+        +unduhDokumenPO()
+        +catatKonfirmasiSupplier()
+    }
+    class StockProcurementItem {
+        +id
+        +jumlahDipesan
+        +hargaSatuan
+        +hitungSisa()
+    }
+    class ProcurementReceipt {
+        +id
+        +tanggalDiterima
+        +status
+        +catatPenerimaan()
+        +terapkanStokAktual()
+        +lihatJumlahDanSisa()
+    }
+    class StockMovement {
+        +id
+        +jenis
+        +jumlah
+        +tanggal
+        +catatBarangMasukKeluar()
+        +catatStockOpname()
+        +sesuaikanStok()
+        +lihatRiwayat()
+    }
+    class ProductReturn {
+        +id
+        +alasan
+        +status
+        +tanggalPengajuan
+        +ajukanRetur()
+        +lihatStatus()
+        +tinjauPengajuan()
+        +catatPemeriksaan()
+        +catatPenyelesaianDanPenukaran()
+    }
+    class Refund {
+        +id
+        +jumlah
+        +status
+        +buktiTransfer
+        +catatRefundManual()
+        +lihatStatus()
+    }
+    class MembershipReward {
+        +id
+        +nama
+        +biayaPoin
+        +status
+        +lihatReward()
+        +kelolaReward()
+    }
+    class PointTransaction {
+        +id
+        +jumlahPoin
+        +jenis
+        +tanggal
+        +lihatRiwayatPoin()
+        +sesuaikanPoin()
+        +balikkanPoin()
+    }
+    class UserRewardRedemption {
+        +id
+        +status
+        +kodeVoucher
+        +tukarPoin()
+        +lihatVoucher()
+    }
+    class Chat {
+        +id
+        +status
+        +lihatPercakapan()
+        +kirimPesan()
+    }
+    class OrderReview {
+        +id
+        +rating
+        +komentar
+        +kirimUlasan()
+        +hapusUlasanTerbit()
+    }
+    class Notification {
+        +id
+        +pesan
+        +statusBaca
+        +lihatNotifikasi()
+        +tandaiDibaca()
+        +hapusNotifikasi()
+    }
+    class Promotion {
+        +id
+        +judul
+        +konten
+        +statusPengiriman
+        +kelolaKonten()
+        +kirimBroadcast()
+        +catatHasilPengiriman()
+    }
+    class ReportService {
+        +laporanPenjualan()
+        +laporanPersediaan()
+        +laporanPengadaan()
+    }
+
+    User "1" --> "0..*" UserAddress : memiliki
+    User "1" --> "0..*" ShoppingCard : memiliki item
+    User "0..*" --> "0..*" Produk : favorit
+    Produk "1" --> "0..*" ProductSizeStock : memiliki varian
+    ProductSizeStock "1" --> "0..*" ShoppingCard : dipilih
+    User "1" --> "0..*" Order : membuat
+    Order "1" --> "1..*" OrderItem : berisi
+    ProductSizeStock "1" --> "0..*" OrderItem : varian pesanan
+    Order "1" --> "0..*" PaymentAttempt : pembayaran
+    Order "1" --> "0..*" Shipment : pengiriman
+    OrderItem "1" --> "0..*" StockReservation : reservasi
+    ProductSizeStock "1" --> "0..*" StockReservation : dicadangkan
+    Supplier "1" --> "0..*" StockProcurement : memasok
+    StockProcurement "1" --> "1..*" StockProcurementItem : berisi
+    ProductSizeStock "1" --> "0..*" StockProcurementItem : varian dipesan
+    StockProcurement "1" --> "0..*" ProcurementReceipt : penerimaan
+    ProcurementReceipt ..> StockProcurementItem : jumlah aktual per item
+    ProductSizeStock "1" --> "0..*" StockMovement : mutasi
+    ProcurementReceipt ..> StockMovement : menambah stok aktual
+    User "1" --> "0..*" ProductReturn : mengajukan
+    OrderItem "1" --> "0..*" ProductReturn : diretur
+    ProductReturn ..> StockMovement : stok retur dan pengganti
+    Order "1" --> "0..*" Refund : refund pesanan
+    ProductReturn "0..1" --> "0..*" Refund : jika dari retur
+    User "1" --> "0..*" PointTransaction : riwayat poin
+    Order "0..1" --> "0..*" PointTransaction : poin transaksi
+    Refund ..> PointTransaction : koreksi bila perlu
+    User "1" --> "0..*" UserRewardRedemption : menukar
+    MembershipReward "1" --> "0..*" UserRewardRedemption : reward
+    UserRewardRedemption ..> PointTransaction : pemakaian poin
+    User "1" --> "0..*" Chat : percakapan
+    User "1" --> "0..*" OrderReview : menulis
+    OrderItem "1" --> "0..*" OrderReview : diulas
+    User "1" --> "0..*" Notification : menerima
+    Promotion ..> User : broadcast customer
+    ReportService ..> Order : penjualan
+    ReportService ..> Refund : nilai refund
+    ReportService ..> StockMovement : persediaan
+    ReportService ..> ProcurementReceipt : penerimaan
+    ReportService ..> StockProcurement : pengadaan

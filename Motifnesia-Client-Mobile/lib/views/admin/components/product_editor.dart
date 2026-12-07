@@ -6,6 +6,7 @@ import 'package:motifnesia_mobile/shared/layouts/api_page.dart';
 import 'package:motifnesia_mobile/shared/widgets/layout_blocks.dart';
 import 'package:motifnesia_mobile/shared/widgets/metrics.dart';
 import 'package:motifnesia_mobile/shared/widgets/photo.dart';
+import 'package:motifnesia_mobile/views/admin/components/product_form.dart';
 
 mixin ProductEditor<T extends ApiPage> on ApiPageState<T> {
   void productDetails(Json product) {
@@ -38,15 +39,28 @@ mixin ProductEditor<T extends ApiPage> on ApiPageState<T> {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (sheet) => FormView(
-        title: 'Ubah produk',
+      builder: (sheet) => ProductForm(
+        api: api,
+        photos: records(product['photos']),
+        onDelete: () async {
+          final result = asMap(
+            await api.request(
+              'POST',
+              '/admin/products/${idOf(product)}/delete',
+            ),
+          );
+          if (!mounted || !sheet.mounted) return;
+          Navigator.pop(sheet);
+          feedback(text(result['message']));
+          await reload();
+        },
         fields: productFields(product, adding: false),
         onSubmit: (values, files) async {
           final result = asMap(
             await api.request(
               'POST',
               '/admin/products/${idOf(product)}/update',
-              data: productFieldsPayload(values),
+              data: productFieldsPayload(values, product: product),
               files: files,
             ),
           );
@@ -59,25 +73,38 @@ mixin ProductEditor<T extends ApiPage> on ApiPageState<T> {
     );
   }
 
-  Json productFieldsPayload(Json values) {
+  Json productFieldsPayload(Json values, {Json? product}) {
     final result = {...values};
     final stocks = <String, Object?>{};
     for (final size in productSizes) {
       final qty = result.remove('stock_$size');
       if (text(qty).isNotEmpty) stocks[size] = qty;
     }
-    if (stocks.isNotEmpty) result['size_stocks'] = stocks;
+    final previous = sizeStocks(product ?? {});
+    final stocksChanged =
+        product == null ||
+        productSizes.any(
+          (size) => whole(stocks[size]) != whole(previous[size]),
+        );
+    if (stocksChanged && stocks.isNotEmpty) result['size_stocks'] = stocks;
+    if (product != null &&
+        !stocksChanged &&
+        whole(result['stock']) == whole(product['stok'])) {
+      result.remove('stock');
+    }
     return result;
   }
 
+  Map<String, Object?> sizeStocks(Json product) => {
+    for (final variant in records(product['sizeStocks']))
+      text(variant['ukuran']): variant['stok'],
+  };
+
   List<FormFieldSpec> productFields(Json product, {required bool adding}) {
-    final stocks = {
-      for (final variant in records(product['sizeStocks']))
-        text(variant['ukuran']): variant['stok'],
-    };
+    final stocks = sizeStocks(product);
     return [
       FormFieldSpec('name', 'Nama produk', initial: product['nama_produk']),
-      FormFieldSpec('sku', 'SKU', initial: product['sku']),
+      FormFieldSpec('sku', 'SKU', initial: product['sku'], required: adding),
       FormFieldSpec(
         'price',
         'Harga',
@@ -90,10 +117,25 @@ mixin ProductEditor<T extends ApiPage> on ApiPageState<T> {
         kind: FieldKind.number,
         initial: product['diskon_persen'] ?? '0',
       ),
-      FormFieldSpec('category', 'Kategori', initial: product['kategori']),
-      FormFieldSpec('material', 'Material', initial: product['material']),
-      FormFieldSpec('process', 'Proses', initial: product['proses']),
-      FormFieldSpec('tags', 'Tags', initial: product['tags']),
+      FormFieldSpec(
+        'category',
+        'Kategori',
+        initial: product['kategori'],
+        required: adding,
+      ),
+      FormFieldSpec(
+        'material',
+        'Material',
+        initial: product['material'],
+        required: adding,
+      ),
+      FormFieldSpec(
+        'process',
+        'Proses',
+        initial: product['proses'],
+        required: adding,
+      ),
+      FormFieldSpec('tags', 'Tags', initial: product['tags'], required: adding),
       FormFieldSpec(
         'ukuran',
         'Ukuran',
@@ -103,6 +145,7 @@ mixin ProductEditor<T extends ApiPage> on ApiPageState<T> {
         'jenis_lengan',
         'Jenis lengan',
         initial: product['jenis_lengan'],
+        required: adding,
       ),
       FormFieldSpec(
         'stock',
@@ -131,12 +174,6 @@ mixin ProductEditor<T extends ApiPage> on ApiPageState<T> {
         kind: FieldKind.multiline,
         initial: product['filosofi_motif'],
         required: false,
-      ),
-      FormFieldSpec(
-        'image',
-        'Foto produk',
-        kind: FieldKind.image,
-        required: adding,
       ),
       const FormFieldSpec(
         'notify_members',

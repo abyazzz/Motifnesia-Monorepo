@@ -1,0 +1,46 @@
+usecase-beta
+    %% TARGET: nama dan aktor UC mengikuti indeks skenario.
+    %% Relasi dan use case pendukung adalah PROPOSED; lihat README.
+    direction LR
+
+    actor Owner("Super Admin Owner")
+    actor Gudang("Admin Gudang")
+
+    systemBoundary "MotifNesia"
+        UC28("UC-28 Mengelola Data Supplier")
+        UC29("UC-29 Membuat Pengadaan Produk")
+        UC30("UC-30 Menghasilkan dan Mengunduh Dokumen Purchase Order")
+        UC31("UC-31 Mengelola Pengadaan")
+        UC32("UC-32 Mencatat Konfirmasi Supplier")
+        UC33("UC-33 Mencatat Penerimaan Barang")
+        UC34("UC-34 Melihat Persediaan Gudang")
+        UC35("UC-35 Mencatat Barang Masuk dan Barang Keluar")
+        UC36("UC-36 Melakukan Stock Opname")
+        UC37("UC-37 Melakukan Penyesuaian Stok")
+        UC38("UC-38 Melihat Riwayat Pergerakan Stok")
+    end
+
+    Gudang -- UC28
+    Owner -- UC28
+    Gudang -- UC29
+    Owner -- UC29
+    Gudang -- UC30
+    Owner -- UC30
+    Gudang -- UC31
+    Owner -- UC31
+    Gudang -- UC32
+    Owner -- UC32
+    Gudang -- UC33
+    Owner -- UC33
+    Gudang -- UC34
+    Owner -- UC34
+    Gudang -- UC35
+    Owner -- UC35
+    Gudang -- UC36
+    Owner -- UC36
+    Gudang -- UC37
+    Owner -- UC37
+    Gudang -- UC38
+    Owner -- UC38
+
+    %% Relasi PROPOSED berdasarkan skenario; bukan urutan waktu.

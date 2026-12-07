@@ -12,6 +12,7 @@ class StockMovement extends Model
     protected $fillable = [
         'produk_id',
         'ukuran',
+        'jenis_lengan',
         'movement_type',
         'reference_type',
         'reference_id',

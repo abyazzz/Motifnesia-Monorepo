@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\CartStockService;
+use Illuminate\Validation\ValidationException;
 use App\Models\ProductFavorite;
-use App\Models\ShoppingCard;
 use App\Models\Produk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -233,11 +234,12 @@ class ApiProductFavoriteController extends Controller
      *   - ukuran (optional, default: M)
      *   - qty (optional, default: 1)
      */
-    public function addToCart(Request $request, $favoriteId)
+    public function addToCart(Request $request, $favoriteId, CartStockService $stock)
     {
         try {
             $validator = Validator::make($request->all(), [
                 'ukuran' => 'nullable|string',
+                'jenis_lengan' => 'nullable|string|max:24',
                 'qty' => 'nullable|integer|min:1',
             ]);
 
@@ -273,70 +275,26 @@ class ApiProductFavoriteController extends Controller
                 ], 404);
             }
 
-            $availableStock = $favorite->produk->stockForSize($ukuran);
+            $cart = $stock->add($userId, $favorite->produk, $ukuran, $request->jenis_lengan, $qty);
 
-            // Cek stok produk per ukuran
-            if ($availableStock < $qty) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Stok ukuran ' . $ukuran . ' tidak mencukupi',
-                    'available_stock' => $availableStock
-                ], 422);
-            }
+            return response()->json([
+                'success' => true,
+                'message' => $cart->wasRecentlyCreated ? 'Produk dari favorite berhasil ditambahkan ke cart' : 'Jumlah produk di cart berhasil diupdate',
+                'data' => [
+                    'cart_id' => $cart->id,
+                    'product_name' => $favorite->produk->nama_produk,
+                    'ukuran' => $cart->ukuran,
+                    'jenis_lengan' => $cart->jenis_lengan,
+                    'qty' => $cart->qty,
+                ],
+            ], $cart->wasRecentlyCreated ? 201 : 200);
 
-            // Cek apakah produk+ukuran sudah ada di cart
-            $cartItem = ShoppingCard::where('user_id', $userId)
-                ->where('product_id', $favorite->produk_id)
-                ->where('ukuran', $ukuran)
-                ->first();
-
-            if ($cartItem) {
-                // Update qty jika sudah ada
-                $newQty = $cartItem->qty + $qty;
-                
-                // Cek stok lagi
-                if ($availableStock < $newQty) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Stok tidak mencukupi untuk qty yang diminta',
-                        'available_stock' => $availableStock,
-                        'current_cart_qty' => $cartItem->qty
-                    ], 422);
-                }
-
-                $cartItem->qty = $newQty;
-                $cartItem->save();
-
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Jumlah produk di cart berhasil diupdate',
-                    'data' => [
-                        'cart_id' => $cartItem->id,
-                        'product_name' => $favorite->produk->nama_produk,
-                        'qty' => $cartItem->qty
-                    ]
-                ], 200);
-            } else {
-                // Tambah item baru ke cart
-                $cart = ShoppingCard::create([
-                    'user_id' => $userId,
-                    'product_id' => $favorite->produk_id,
-                    'ukuran' => $ukuran,
-                    'qty' => $qty,
-                ]);
-
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Produk dari favorite berhasil ditambahkan ke cart',
-                    'data' => [
-                        'cart_id' => $cart->id,
-                        'product_name' => $favorite->produk->nama_produk,
-                        'ukuran' => $ukuran,
-                        'qty' => $qty
-                    ]
-                ], 201);
-            }
-
+        } catch (ValidationException $exception) {
+            return response()->json([
+                'success' => false,
+                'message' => $exception->getMessage(),
+                'errors' => $exception->errors(),
+            ], 422);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,

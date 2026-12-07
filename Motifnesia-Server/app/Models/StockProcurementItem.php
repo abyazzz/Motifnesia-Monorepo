@@ -12,6 +12,7 @@ class StockProcurementItem extends Model
     protected $fillable = [
         'stock_procurement_id',
         'produk_id',
+        'jenis_lengan',
         'qty_s',
         'qty_m',
         'qty_l',

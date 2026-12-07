@@ -16,6 +16,11 @@ class OrderStatusPage extends ApiPage {
 
 class _OrderStatusPageState extends ApiPageState<OrderStatusPage> {
   @override
+  String get apiPath => '/admin/order-status';
+
+  bool get isPaymentPage => path == '/admin/payments';
+
+  @override
   Widget buildContent() {
     final delivery = records(data['deliveryStatuses']);
     final statuses = {
@@ -74,7 +79,7 @@ class _OrderStatusPageState extends ApiPageState<OrderStatusPage> {
               'Pengiriman',
               asMap(order['deliveryStatus'])['nama_status'],
             ),
-            if (text(order['payment_note']).isNotEmpty)
+            if (isPaymentPage && text(order['payment_note']).isNotEmpty)
               detailLine('Catatan pembayaran', order['payment_note']),
             if (number(order['voucher_discount']) > 0)
               detailLine(
@@ -93,7 +98,7 @@ class _OrderStatusPageState extends ApiPageState<OrderStatusPage> {
               ],
             ),
             actionGroup([
-              if (session.allows('is-finance')) ...[
+              if (isPaymentPage) ...[
                 if (text(order['payment_proof']).isNotEmpty)
                   actionButton(
                     'Bukti pembayaran',
@@ -135,7 +140,7 @@ class _OrderStatusPageState extends ApiPageState<OrderStatusPage> {
                   ),
                 ),
               ],
-              if (session.allows('is-kasir'))
+              if (!isPaymentPage)
                 actionButton(
                   'Update pengiriman',
                   Icons.local_shipping_outlined,
@@ -161,8 +166,7 @@ class _OrderStatusPageState extends ApiPageState<OrderStatusPage> {
                         ),
                 ),
             ]),
-            if (session.allows('is-kasir') &&
-                order['payment_status'] != 'verified')
+            if (!isPaymentPage && order['payment_status'] != 'verified')
               const Text(
                 'Finance perlu memverifikasi pembayaran sebelum pengiriman dapat dilanjutkan.',
               ),

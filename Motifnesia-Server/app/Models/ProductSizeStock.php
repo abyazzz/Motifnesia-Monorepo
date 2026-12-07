@@ -12,15 +12,20 @@ class ProductSizeStock extends Model
     protected $fillable = [
         'produk_id',
         'ukuran',
+        'jenis_lengan',
         'sku',
         'stok',
+        'reserved_qty',
         'low_stock_threshold',
     ];
 
     protected $casts = [
         'stok' => 'integer',
+        'reserved_qty' => 'integer',
         'low_stock_threshold' => 'integer',
     ];
+
+    protected $hidden = ['reserved_qty'];
 
     public function produk()
     {

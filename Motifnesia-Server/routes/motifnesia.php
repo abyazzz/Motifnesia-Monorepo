@@ -6,13 +6,13 @@ use App\Http\Controllers\Admin\CustomerController;
 use App\Http\Controllers\Admin\MembershipController as AdminMembershipController;
 use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\OrderStatusController;
+use App\Http\Controllers\Admin\OrderShipmentController;
 use App\Http\Controllers\Admin\ProductReviewController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\ReturnController as AdminReturnController;
 use App\Http\Controllers\Admin\StaticContentController;
 use App\Http\Controllers\Admin\StockOpnameController;
 use App\Http\Controllers\Admin\StockProcurementController;
-use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\WarehouseController;
 use App\Http\Controllers\Api\WebAuthController;
 use App\Http\Controllers\Auth\UserController;
@@ -36,8 +36,10 @@ use App\Http\Controllers\Supplier\ProcurementController;
 // Named API routes used by the web client.
 return [
     ['admin.orders.payment.proof', 'GET', 'admin/order-status/{order}/payment-proof', [ProofController::class, 'payment']],
-    ['admin.returns.proof', 'GET', 'admin/returns/{return}/proof/{kind}', [ProofController::class, 'adminReturn']],
-    ['customer.returns.proof', 'GET', 'returns/{return}/proof/{kind}', [ProofController::class, 'customerReturn']],
+    ['admin.orders.shipment.photo', 'GET', 'admin/order-status/{order}/shipment/photo', [ProofController::class, 'adminShipment']],
+    ['customer.orders.shipment.photo', 'GET', 'orders/{order}/shipment/photo', [ProofController::class, 'customerShipment']],
+    ['admin.returns.proof', 'GET', 'admin/returns/{return}/proof/{kind}/{photo?}', [ProofController::class, 'adminReturn']],
+    ['customer.returns.proof', 'GET', 'returns/{return}/proof/{kind}/{photo?}', [ProofController::class, 'customerReturn']],
     ['admin.customers.index', 'GET', 'admin/customers', [CustomerController::class, 'index']],
     ['admin.customers.destroy', 'DELETE', 'admin/customers/{id}', [CustomerController::class, 'destroy']],
     ['admin.daftar-produk', 'GET', 'admin/daftar-produk', [AdminProductController::class, 'index']],
@@ -69,6 +71,7 @@ return [
     ['admin.orders.status', 'GET', 'admin/order-status', [OrderStatusController::class, 'index']],
     ['admin.orders.payment.update', 'POST', 'admin/order-status/{id}/payment', [OrderStatusController::class, 'updatePaymentStatus']],
     ['admin.orders.status.update', 'POST', 'admin/order-status/{id}/update', [OrderStatusController::class, 'updateStatus']],
+    ['admin.orders.shipment.store', 'POST', 'admin/order-status/{order}/shipment', [OrderShipmentController::class, 'store']],
     ['admin.product.management.index', 'GET', 'admin/product-management', [AdminProductController::class, 'manage']],
     ['admin.reviews.index', 'GET', 'admin/product-reviews', [ProductReviewController::class, 'index']],
     ['admin.reviews.show', 'GET', 'admin/product-reviews/{id}', [ProductReviewController::class, 'show']],
@@ -78,21 +81,25 @@ return [
     ['admin.products.update', 'POST', 'admin/products/{id}/update', [AdminProductController::class, 'update']],
     ['admin.returns.index', 'GET', 'admin/returns', [AdminReturnController::class, 'index']],
     ['admin.returns.destroy', 'DELETE', 'admin/returns/{id}', [AdminReturnController::class, 'destroy']],
-    ['admin.returns.updateStatus', 'POST', 'admin/returns/{id}/update-status', [AdminReturnController::class, 'updateStatus']],
+    ['admin.returns.updateStatus', 'POST', 'admin/returns/{id}/update-status', [AdminReturnController::class, 'review']],
+    ['admin.return-inspections.index', 'GET', 'admin/return-inspections', [AdminReturnController::class, 'inspections']],
+    ['admin.return-inspections.inspect', 'POST', 'admin/return-inspections/{id}/inspect', [AdminReturnController::class, 'inspect']],
+    ['admin.return-inspections.dispatch', 'POST', 'admin/return-inspections/{id}/dispatch', [AdminReturnController::class, 'dispatch']],
+    ['admin.refunds.index', 'GET', 'admin/refunds', [AdminReturnController::class, 'refunds']],
+    ['admin.refunds.store', 'POST', 'admin/refunds/{id}', [AdminReturnController::class, 'recordRefund']],
     ['admin.reports.sales', 'GET', 'admin/sales-report', [ReportController::class, 'index']],
     ['admin.reports.export', 'GET', 'admin/sales-report/export', [ReportController::class, 'export']],
     ['admin.stock-opname.index', 'GET', 'admin/stock-opname', [StockOpnameController::class, 'index']],
     ['admin.stock-opname.adjust', 'POST', 'admin/stock-opname/adjust', [StockOpnameController::class, 'adjust']],
+    ['admin.stock-opname.adjust-all', 'POST', 'admin/stock-opname/adjust-all', [StockOpnameController::class, 'adjustAll']],
     ['admin.stock-procurements.index', 'GET', 'admin/stock-procurements', [StockProcurementController::class, 'index']],
     ['admin.stock-procurements.store', 'POST', 'admin/stock-procurements', [StockProcurementController::class, 'store']],
     ['admin.stock-procurements.create', 'GET', 'admin/stock-procurements/create', [StockProcurementController::class, 'create']],
     ['admin.stock-procurements.show', 'GET', 'admin/stock-procurements/{stockProcurement}', [StockProcurementController::class, 'show']],
+    ['admin.stock-procurements.status', 'POST', 'admin/stock-procurements/{stockProcurement}/status', [StockProcurementController::class, 'updateStatus']],
+    ['admin.stock-procurements.po', 'GET', 'admin/stock-procurements/{stockProcurement}/purchase-order', [StockProcurementController::class, 'download']],
     ['admin.stock-procurements.apply-stock', 'POST', 'admin/stock-procurements/{stockProcurement}/apply-stock', [StockProcurementController::class, 'applyStock']],
     ['admin.stock-procurements.confirm-arrived', 'POST', 'admin/stock-procurements/{stockProcurement}/confirm-arrived', [StockProcurementController::class, 'confirmArrived']],
-    ['admin.suppliers.index', 'GET', 'admin/suppliers', [SupplierController::class, 'index']],
-    ['admin.suppliers.store', 'POST', 'admin/suppliers', [SupplierController::class, 'store']],
-    ['admin.suppliers.update', 'PUT', 'admin/suppliers/{supplier}', [SupplierController::class, 'update']],
-    ['admin.suppliers.destroy', 'DELETE', 'admin/suppliers/{supplier}', [SupplierController::class, 'destroy']],
     ['admin.warehouse.index', 'GET', 'admin/warehouse', [WarehouseController::class, 'index']],
     ['customer.cart.index', 'GET', 'cart', [ShoppingCardController::class, 'index']],
     ['customer.cart.add', 'POST', 'cart/add', [ShoppingCardController::class, 'add']],
@@ -107,6 +114,8 @@ return [
     ['customer.chat.messages', 'GET', 'chat/{chatId}/messages', [CustomerChatController::class, 'getNewMessages']],
     ['customer.checkout.index', 'GET', 'checkout', [CheckOutController::class, 'index']],
     ['customer.checkout.store', 'POST', 'checkout/store', [CheckOutController::class, 'store']],
+    ['customer.checkout.midtrans.index', 'GET', 'checkout/midtrans', [CheckOutController::class, 'index']],
+    ['customer.checkout.midtrans.store', 'POST', 'checkout/midtrans', [CheckOutController::class, 'store']],
     ['customer.favorites.index', 'GET', 'favorites', [ProductFavoriteController::class, 'index']],
     ['customer.favorites.store', 'POST', 'favorites/store', [ProductFavoriteController::class, 'store']],
     ['customer.favorites.destroy', 'DELETE', 'favorites/{id}', [ProductFavoriteController::class, 'destroy']],
@@ -128,6 +137,8 @@ return [
     ['customer.orders.confirmArrived', 'POST', 'orders/{order}/confirm-arrived', [PurchaseHistoryController::class, 'confirmArrived']],
     ['customer.payment.index', 'GET', 'payment', [PaymentController::class, 'index']],
     ['customer.payment.store', 'POST', 'payment/store', [PaymentController::class, 'store']],
+    ['customer.payment.midtrans.start', 'POST', 'payment/midtrans/start', [PaymentController::class, 'startMidtrans']],
+    ['customer.payment.midtrans.status', 'POST', 'payment/midtrans/status', [PaymentController::class, 'midtransStatus']],
     ['customer.product.reviews.store', 'POST', 'product-reviews', [ReviewController::class, 'store']],
     ['customer.product.reviews.update', 'PUT', 'product-reviews/{id}', [ReviewController::class, 'update']],
     ['customer.product.reviews.destroy', 'DELETE', 'product-reviews/{id}', [ReviewController::class, 'destroy']],
@@ -146,9 +157,9 @@ return [
     ['customer.returns.create', 'GET', 'returns/create/{orderItemId}', [CustomerReturnController::class, 'create']],
     ['customer.returns.cancel', 'PATCH', 'returns/{id}/cancel', [CustomerReturnController::class, 'cancel']],
     ['customer.returns.courierProof', 'POST', 'returns/{id}/courier-proof', [CustomerReturnController::class, 'submitCourierProof']],
+    ['customer.returns.choose', 'POST', 'returns/{id}/resolution', [CustomerReturnController::class, 'choose']],
     ['customer.search.live', 'GET', 'search/live', [CustomerProductController::class, 'liveSearch']],
     ['supplier.procurements.index', 'GET', 'supplier/procurements', [ProcurementController::class, 'index']],
     ['supplier.procurements.show', 'GET', 'supplier/procurements/{procurement}', [ProcurementController::class, 'show']],
-    ['supplier.procurements.status', 'POST', 'supplier/procurements/{procurement}/status', [ProcurementController::class, 'updateStatus']],
     ['customer.transaction.success', 'GET', 'transaction/success/{orderId}', [PaymentController::class, 'success']],
 ];

@@ -16,7 +16,17 @@ class SessionController extends ChangeNotifier {
   bool ready = false;
   bool get signedIn => api.token != null;
   String get role => text(viewer['role']);
-  String get home => clientPath(viewer['home']) ?? '/homePage';
+  String get home {
+    if (role == 'admin') {
+      return switch (viewer['admin_role']) {
+        'finance' => '/admin/payments',
+        'kasir' => '/admin/order-status',
+        _ => clientPath(viewer['home']) ?? '/admin/notifications',
+      };
+    }
+    return clientPath(viewer['home']) ?? '/homePage';
+  }
+
   bool allows(String ability) => asList(viewer['abilities']).contains(ability);
 
   Future<void> restore() async {

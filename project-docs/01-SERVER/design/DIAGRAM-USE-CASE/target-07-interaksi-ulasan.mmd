@@ -1,0 +1,31 @@
+usecase-beta
+    %% TARGET: nama dan aktor UC mengikuti indeks skenario.
+    %% Relasi dan use case pendukung adalah PROPOSED; lihat README.
+    direction LR
+
+    actor Guest("Guest")
+    actor Customer("Customer")
+    actor Owner("Super Admin Owner")
+    actor Kasir("Admin Kasir")
+
+    systemBoundary "MotifNesia"
+        UC47("UC-47 Mengelola Percakapan Live Chat")
+        UC48("UC-48 Mengelola Produk Favorit")
+        UC49("UC-49 Mengirim Ulasan Produk")
+        UC50("UC-50 Melihat Ulasan Produk")
+        UC51("UC-51 Manajemen Ulasan Produk")
+        validasi_ulasan("Periksa riwayat pembelian [pendukung]")
+    end
+
+    Customer -- UC47
+    Kasir -- UC47
+    Owner -- UC47
+    Customer -- UC48
+    Customer -- UC49
+    Guest -- UC50
+    Customer -- UC50
+    Kasir -- UC51
+    Owner -- UC51
+
+    %% Relasi PROPOSED berdasarkan skenario; bukan urutan waktu.
+    UC49 ..> : include validasi_ulasan

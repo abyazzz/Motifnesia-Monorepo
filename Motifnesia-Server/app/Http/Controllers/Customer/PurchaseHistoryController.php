@@ -7,11 +7,8 @@ use App\Support\WebApi\FrontendUrl;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\OrderReview;
-use App\Models\OrderStatusHistory;
 use App\Models\ProductReturn;
-use App\Models\Produk;
-use App\Models\Notification;
+use App\Services\OrderFulfillmentService;
 
 class PurchaseHistoryController extends Controller
 {
@@ -45,7 +42,6 @@ class PurchaseHistoryController extends Controller
             $review = $item->review;
 
             $deliveredStatusId = (int) config('order.delivery_status.delivered', 5);
-            $inTransitStatusId = (int) config('order.delivery_status.in_transit', 4);
             $isDelivered = (int) $order->delivery_status_id === $deliveredStatusId;
             $hasCustomerConfirmed = (bool) $order->customer_confirmed_at;
 
@@ -56,9 +52,6 @@ class PurchaseHistoryController extends Controller
             // Check if this item has a return request
             $returnRequest = $item->productReturns->sortByDesc('created_at')->first();
             $hasReturn = $returnRequest !== null;
-            $canConfirmArrival = in_array((int) $order->delivery_status_id, [$inTransitStatusId, $deliveredStatusId], true)
-                && ! $hasCustomerConfirmed
-                && $order->payment_status !== 'rejected';
 
             $historyData[] = [
                 'order_item_id' => $item->id,
@@ -68,18 +61,21 @@ class PurchaseHistoryController extends Controller
                 'gambar' => $produk->gambar ?? 'placeholder.jpg',
                 'gambar_url' => $produk ? $produk->image_url : \App\Support\AssetUrl::product(null),
                 'ukuran' => $item->ukuran,
+                'jenis_lengan' => $item->jenis_lengan,
                 'qty' => $item->qty,
                 'harga' => $item->harga,
                 'subtotal' => $item->subtotal,
-                'status_nama' => $order->payment_status === 'expired'
-                    ? 'Pembayaran Kedaluwarsa'
-                    : ($order->payment_status === 'rejected'
-                        ? 'Pembayaran Ditolak'
-                        : ($status->nama_status ?? 'Menunggu Konfirmasi')),
+                'status_nama' => match ($order->payment_status) {
+                    Order::PAYMENT_PENDING => 'Menunggu Pembayaran',
+                    Order::PAYMENT_REVIEW => 'Pembayaran Sedang Ditinjau',
+                    'expired' => 'Pembayaran Kedaluwarsa',
+                    'rejected' => 'Pembayaran Ditolak',
+                    default => $status->nama_status ?? 'Menunggu Konfirmasi',
+                },
                 'status_id' => $order->delivery_status_id,
                 'payment_status' => $order->payment_status,
                 'customer_confirmed_at' => $order->customer_confirmed_at,
-                'can_confirm_arrival' => $canConfirmArrival,
+                'can_confirm_arrival' => $order->canConfirmReceipt(),
                 'can_review' => $canReview,
                 'has_reviewed' => $hasReviewed,
                 'status_ulasan' => $hasReviewed ? 'lihat' : ($canReview ? 'beri' : 'disabled'),
@@ -95,44 +91,14 @@ class PurchaseHistoryController extends Controller
         return $historyData;
     }
 
-    public function confirmArrived(Order $order)
+    public function confirmArrived(Order $order, OrderFulfillmentService $fulfillment)
     {
-        if ((int) $order->user_id !== (int) Auth::id()) {
-            abort(403, 'Unauthorized');
+        try {
+            $fulfillment->confirmReceipt($order->id, (int) Auth::id());
+        } catch (\DomainException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
         }
 
-        $inTransitStatusId = (int) config('order.delivery_status.in_transit', 4);
-        $deliveredStatusId = (int) config('order.delivery_status.delivered', 5);
-
-        if (! in_array((int) $order->delivery_status_id, [$inTransitStatusId, $deliveredStatusId], true)) {
-            return redirect()->back()->with('error', 'Pesanan belum berada di tahap pengiriman yang bisa dikonfirmasi sampai.');
-        }
-
-        if ($order->payment_status === 'rejected') {
-            return redirect()->back()->with('error', 'Pembayaran pesanan ini ditolak, jadi status sampai tidak bisa dikonfirmasi.');
-        }
-
-        $order->forceFill([
-            'delivery_status_id' => $deliveredStatusId,
-            'customer_confirmed_at' => $order->customer_confirmed_at ?: now(),
-        ])->save();
-
-        OrderStatusHistory::create([
-            'order_id' => $order->id,
-            'delivery_status_id' => $deliveredStatusId,
-            'changed_at' => now(),
-        ]);
-
-        Notification::create([
-            'user_id' => null,
-            'type' => 'order',
-            'title' => 'Customer Konfirmasi Pesanan Sampai #' . $order->id,
-            'message' => 'Customer sudah mengonfirmasi pesanan #' . $order->id . ' telah sampai.',
-            'link' => FrontendUrl::to('admin.orders.status'),
-            'priority' => 'important',
-            'is_read' => false,
-        ]);
-
-        return redirect()->back()->with('success', 'Pesanan berhasil dikonfirmasi sampai. Anda sekarang bisa memberi ulasan atau mengajukan retur sesuai tenggat.');
+        return redirect()->back()->with('success', 'Penerimaan pesanan sudah dikonfirmasi.');
     }
 }

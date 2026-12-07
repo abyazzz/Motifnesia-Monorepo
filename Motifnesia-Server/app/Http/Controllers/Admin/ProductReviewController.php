@@ -8,6 +8,7 @@ use App\Models\Produk;
 use App\Models\OrderReview;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class ProductReviewController extends Controller
@@ -18,6 +19,8 @@ class ProductReviewController extends Controller
      */
     public function index(Request $request)
     {
+        Gate::authorize('is-kasir');
+
         $filter = $request->get('filter', 'all'); // all, highest, lowest
         
         // Ambil semua produk
@@ -74,6 +77,8 @@ class ProductReviewController extends Controller
      */
     public function show($id)
     {
+        Gate::authorize('is-kasir');
+
         $product = Produk::with(['reviews.user', 'reviews.order'])
             ->withCount('reviews')
             ->withAvg('reviews', 'rating')
@@ -110,6 +115,8 @@ class ProductReviewController extends Controller
 
     public function moderate(Request $request, $id)
     {
+        Gate::authorize('is-kasir');
+
         $validated = $request->validate([
             'moderation_status' => ['required', Rule::in(['approved', 'hidden', 'rejected'])],
             'moderation_note' => ['nullable', 'string', 'max:1000'],

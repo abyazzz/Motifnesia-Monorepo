@@ -26,6 +26,36 @@
         align-items: center;
         gap: 16px;
     }
+
+    .cart-variants {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        margin-top: 8px;
+    }
+
+    .cart-variants label {
+        display: grid;
+        gap: 4px;
+        font-size: .8rem;
+    }
+
+    .cart-variants select {
+        padding: 6px 8px;
+        border: 1px solid rgba(127, 111, 88, .35);
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+        color-scheme: dark;
+    }
+
+    html.customer-light .cart-variants select { color-scheme: light; }
+    .cart-variants option:disabled { color: GrayText; }
+
+    @media (max-width: 680px) {
+        .item-card { flex-wrap: wrap; gap: 12px; }
+        .cart-product { flex: 1 1 170px !important; }
+    }
     
     .item-card:hover {
         transform: translateY(-4px);
@@ -65,8 +95,11 @@
             <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:24px;">
                 @foreach ($items as $item)
                 @php
-                    $hargaDiskon = $item->produk->harga_diskon ?? $item->produk->harga;
+                    $hargaDiskon = $item->produk->harga_diskon ?? $item->produk->harga ?? 0;
                     $diskonPersen = $item->produk->diskon_persen ?? 0;
+                    $stocks = $item->produk?->is_active ? $item->produk->variant_stocks : [];
+                    $productSizes = collect($stocks)->flatMap(fn ($stock) => array_keys($stock))->push($item->ukuran)->all();
+                    $sizes = array_intersect(['S', 'M', 'L', 'XL'], $productSizes);
                 @endphp
                 <div class="item-card-wrapper">
                     <div class="item-card glass-card" data-price="{{ $hargaDiskon }}" data-qty="{{ $item->qty }}">
@@ -84,9 +117,33 @@
                     @endif
 
                     {{-- Product Info --}}
-                    <div style="flex:1;">
+                    <div class="cart-product" style="flex:1;">
                         <div style="font-weight:600;font-size:1rem;color:rgba(255,255,255,.9);margin-bottom:4px;">
-                            {{ $item->produk->nama_produk }} <span style="color:rgba(255,255,255,.4);font-size:.85rem;">- {{ $item->ukuran }}</span>
+                            {{ $item->produk->nama_produk ?? 'Produk tidak tersedia' }}
+                        </div>
+                        <div class="cart-variants" data-stocks="{{ json_encode($stocks) }}">
+                            <label>
+                                Jenis Lengan
+                                <select class="cart-sleeve">
+                                    @foreach(['pendek' => 'Lengan Pendek', 'panjang' => 'Lengan Panjang'] as $sleeve => $label)
+                                        @php($available = max($stocks[$sleeve] ?? [0]))
+                                        <option value="{{ $sleeve }}" @selected($sleeve === $item->jenis_lengan) @disabled($available === 0)>
+                                            {{ $label }}{{ $available === 0 ? ' (Habis)' : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label>
+                                Ukuran
+                                <select class="cart-size">
+                                    @foreach($sizes as $size)
+                                        @php($available = $stocks[$item->jenis_lengan][$size] ?? 0)
+                                        <option value="{{ $size }}" @selected($size === $item->ukuran) @disabled($available === 0)>
+                                            {{ $size }}{{ $available === 0 ? ' (Habis)' : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </label>
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;">
                             <span style="color:#c9a84c;font-weight:600;font-size:.9rem;">Rp {{ number_format($hargaDiskon, 0, ',', '.') }}</span>
@@ -264,7 +321,9 @@ document.addEventListener('DOMContentLoaded', function() {
         animate();
     }
 
-    // ==================== 5. CART FUNCTIONALITY (KEEP ORIGINAL LOGIC) ====================
+});
+
+document.addEventListener('DOMContentLoaded', () => {
     function calculateTotal() {
         let total = 0;
         document.querySelectorAll('.item-checkbox:checked').forEach(checkbox => {
@@ -276,8 +335,81 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('total-display').textContent = 'Rp ' + total.toLocaleString('id-ID');
     }
 
-    document.querySelectorAll('.item-checkbox').forEach(cb => cb.addEventListener('change', calculateTotal));
+    const restoredSelection = JSON.parse(sessionStorage.getItem('cart-variant-selection') || '[]');
+    sessionStorage.removeItem('cart-variant-selection');
+    document.querySelectorAll('.item-checkbox').forEach(cb => {
+        if (restoredSelection.includes(cb.value)) cb.checked = true;
+        cb.addEventListener('change', calculateTotal);
+    });
     calculateTotal();
+
+    const cartForm = document.querySelector('.item-card')?.closest('form');
+    let changingVariant = false;
+    cartForm?.addEventListener('submit', event => {
+        if (changingVariant) event.preventDefault();
+    });
+
+    document.querySelectorAll('.cart-variants').forEach(controls => {
+        const card = controls.closest('.item-card');
+        const checkbox = card.querySelector('.item-checkbox');
+        const sleeve = controls.querySelector('.cart-sleeve');
+        const size = controls.querySelector('.cart-size');
+        const stocks = JSON.parse(controls.dataset.stocks);
+        const originalSleeve = sleeve.value;
+        const originalSize = size.value;
+
+        async function saveVariant() {
+            if (changingVariant) {
+                sleeve.value = originalSleeve;
+                size.value = originalSize;
+                return;
+            }
+
+            const sizes = stocks[sleeve.value] || {};
+            const qty = Number(card.dataset.qty);
+            const nextSize = sizes[size.value] >= qty
+                ? size.value
+                : (sleeve.value !== originalSleeve
+                    ? [...size.options].find(option => sizes[option.value] >= qty)?.value
+                    : size.value);
+            if (!nextSize) {
+                sleeve.value = originalSleeve;
+                alert('Stok jenis lengan ini tidak cukup untuk jumlah yang dipilih.');
+                return;
+            }
+
+            changingVariant = true;
+            sleeve.disabled = size.disabled = true;
+            try {
+                const response = await fetch('{{ route("customer.cart.update") }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    },
+                    body: JSON.stringify({ cart_id: checkbox.value, jenis_lengan: sleeve.value, ukuran: nextSize }),
+                });
+                const data = await response.json();
+                if (!response.ok || !data.success) throw new Error(data.message || 'Gagal mengubah varian.');
+
+                const merged = (data.merged_cart_ids || []).map(String);
+                const selected = [...cartForm.querySelectorAll('.item-checkbox:checked')]
+                    .map(input => merged.includes(input.value) ? checkbox.value : input.value);
+                sessionStorage.setItem('cart-variant-selection', JSON.stringify(selected));
+                location.reload();
+            } catch (error) {
+                changingVariant = false;
+                sleeve.disabled = size.disabled = false;
+                sleeve.value = originalSleeve;
+                size.value = originalSize;
+                alert(error.message);
+            }
+        }
+
+        sleeve.addEventListener('change', saveVariant);
+        size.addEventListener('change', saveVariant);
+    });
 
     document.querySelectorAll('.btn-qty-plus').forEach(btn => {
         btn.addEventListener('click', function() {

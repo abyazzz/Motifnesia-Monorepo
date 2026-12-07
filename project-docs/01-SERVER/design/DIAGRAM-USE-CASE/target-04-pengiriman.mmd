@@ -1,0 +1,25 @@
+usecase-beta
+    %% TARGET: nama dan aktor UC mengikuti indeks skenario.
+    %% Relasi dan use case pendukung adalah PROPOSED; lihat README.
+    direction LR
+
+    actor Customer("Customer")
+    actor Owner("Super Admin Owner")
+    actor Kasir("Admin Kasir")
+    actor Gudang("Admin Gudang")
+
+    systemBoundary "MotifNesia"
+        UC24("UC-24 Menyiapkan dan Mengemas Pesanan")
+        UC25("UC-25 Mencatat Informasi Pengiriman")
+        UC26("UC-26 Melihat Informasi Pengiriman")
+        UC27("UC-27 Mengonfirmasi Penerimaan Pesanan")
+    end
+
+    Gudang -- UC24
+    Owner -- UC24
+    Kasir -- UC25
+    Owner -- UC25
+    Customer -- UC26
+    Customer -- UC27
+
+    %% Relasi PROPOSED berdasarkan skenario; bukan urutan waktu.

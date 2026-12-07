@@ -4,7 +4,8 @@ namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Models\ProductFavorite;
-use App\Models\ShoppingCard;
+use App\Services\CartStockService;
+use Illuminate\Validation\ValidationException;
 use App\Models\User;
 use App\Support\WebApi\FrontendUrl;
 use Illuminate\Http\Request;
@@ -95,7 +96,7 @@ class ProductFavoriteController extends Controller
     /**
      * Tambah produk dari favorite ke shopping cart
      */
-    public function addToCart($favoriteId)
+    public function addToCart($favoriteId, CartStockService $stock)
     {
         if (!Auth::check()) {
             return redirect(FrontendUrl::path('auth.login'))->with('error', 'Silakan login terlebih dahulu.');
@@ -114,37 +115,16 @@ class ProductFavoriteController extends Controller
             return redirect()->back()->with('error', 'Produk sedang tidak tersedia.');
         }
 
-        $selectedSize = optional($favorite->produk->sizeStocks->first(fn ($stock) => (int) $stock->stok > 0))->ukuran;
-        $selectedSize = $selectedSize ?: 'M';
-        $availableStock = $favorite->produk->stockForSize($selectedSize);
-
-        $currentQty = ShoppingCard::where('user_id', Auth::id())
-            ->where('product_id', $favorite->produk_id)
-            ->where('ukuran', $selectedSize)
-            ->sum('qty');
-
-        if ($currentQty + 1 > $availableStock) {
-            return redirect()->back()->with('error', 'Stok produk tidak mencukupi.');
+        $variants = $favorite->produk->sizeStocks->where('stok', '>', 0);
+        if ($variants->count() > 1) {
+            return redirect(FrontendUrl::path('customer.product.detail', $favorite->produk_id));
         }
 
-        // Gunakan ukuran pertama yang masih tersedia supaya tidak asal masuk ukuran M.
-        $cartItem = ShoppingCard::where('user_id', Auth::id())
-            ->where('product_id', $favorite->produk_id)
-            ->where('ukuran', $selectedSize)
-            ->first();
-
-        if ($cartItem) {
-            // Jika sudah ada, tambah qty
-            $cartItem->qty += 1;
-            $cartItem->save();
-        } else {
-            // Jika belum ada, insert baru
-            ShoppingCard::create([
-                'user_id' => Auth::id(),
-                'product_id' => $favorite->produk_id,
-                'qty' => 1,
-                'ukuran' => $selectedSize,
-            ]);
+        $variant = $variants->first();
+        try {
+            $stock->add(Auth::id(), $favorite->produk, $variant->ukuran, $variant->jenis_lengan, 1);
+        } catch (ValidationException $exception) {
+            return redirect()->back()->with('error', $exception->getMessage());
         }
 
         return redirect()->back()->with('success', 'Produk berhasil ditambahkan ke keranjang.');

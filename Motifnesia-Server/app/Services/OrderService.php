@@ -2,33 +2,28 @@
 
 namespace App\Services;
 
+use App\Models\Notification;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
-use App\Models\Produk;
-use App\Models\ProductSizeStock;
 use App\Models\ShoppingCard;
 use App\Models\UserRewardRedemption;
+use App\Support\WebApi\FrontendUrl;
+use DomainException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class OrderService
 {
-    /**
-     * Create order dari checkout data
-     * 
-     * @param array $checkoutData
-     * @param string $paymentNumber
-     * @return Order
-     * @throws \Exception
-     */
-    public function createOrder(array $checkoutData, string $paymentNumber, ?string $paymentProof = null): Order
+    public function __construct(private OrderStockService $stock) {}
+
+    public function createOrder(array $checkoutData): Order
     {
-        DB::beginTransaction();
-        
-        try {
-            $this->lockCheckoutItems($checkoutData['products']);
+        return DB::transaction(function () use ($checkoutData) {
+            $checkoutData['products'] = $this->lockCheckoutItems($checkoutData['products']);
+            $deadline = now()->addMinutes(Order::PAYMENT_WINDOW_MINUTES);
 
             // Generate order number (unique untuk grouping items)
             $orderNumber = $this->generateOrderNumber();
@@ -40,21 +35,20 @@ class OrderService
                 'user_id' => Auth::id(),
                 'order_number' => $orderNumber,
                 'alamat' => $checkoutData['alamat'],
+                'delivery_recipient' => $checkoutData['delivery_recipient'] ?? null,
                 'metode_pengiriman_id' => $checkoutData['metode_pengiriman']['id'],
                 'metode_pembayaran_id' => $checkoutData['metode_pembayaran']['id'],
+                'midtrans_channel' => $checkoutData['metode_pembayaran']['midtrans_channel'] ?? null,
                 'delivery_status_id' => config('order.delivery_status.pending', 1),
                 'total_ongkir' => $checkoutData['total_ongkir'],
                 'total_bayar' => $checkoutData['total_bayar'],
-                'payment_number' => $paymentNumber,
-                'payment_status' => 'waiting_verification',
-                'payment_proof' => $paymentProof,
-                'payment_deadline_at' => $checkoutData['payment_deadline_at'] ?? now()->addHours(config('order.payment_deadline_hours', 24)),
+                'payment_status' => Order::PAYMENT_PENDING,
+                'payment_deadline_at' => $deadline,
                 'membership_redemption_id' => $checkoutData['voucher']['redemption_id'] ?? null,
                 'voucher_code' => $checkoutData['voucher']['code'] ?? null,
                 'voucher_discount' => $checkoutData['voucher_discount'] ?? 0,
                 'membership_tier' => $checkoutData['membership_tier'] ?? null,
                 'membership_tier_discount' => $checkoutData['membership_tier_discount'] ?? 0,
-                'created_at' => $checkoutData['created_at'] ?? now(),
             ]);
             
             Log::info('Order created:', ['order_id' => $order->id]);
@@ -62,8 +56,8 @@ class OrderService
             // 2. Create order items (detail)
             $this->createOrderItems($order, $checkoutData['products']);
             
-            // 3. Reduce stock after order items are persisted
-            $this->reduceProductStock($checkoutData['products']);
+            // 3. Reserve the sellable stock until this order is dispatched or expires.
+            $this->stock->reserve($order);
 
             // 4. Track status history
             $this->createStatusHistory($order->id, config('order.delivery_status.pending', 1));
@@ -74,30 +68,63 @@ class OrderService
             // 6. Clear shopping cart
             $this->clearCart($checkoutData['products']);
             
-            DB::commit();
-             
             return $order;
-            
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Order Creation Error: ' . $e->getMessage());
-            throw $e;
-        }
+        }, 3);
+    }
+
+    public function expirePayment(int $orderId, bool $midtransClosed = false): bool
+    {
+        return DB::transaction(function () use ($orderId, $midtransClosed) {
+            $order = Order::whereKey($orderId)->lockForUpdate()->first();
+            if (! $order || $order->paid_at
+                || ! in_array($order->payment_status, [Order::PAYMENT_PENDING, 'waiting_verification', 'rejected'], true)
+                || ! $order->payment_deadline_at?->lessThanOrEqualTo(now())
+                || ($order->hasMidtransSession() && ! $midtransClosed)
+                || $order->inventory_status === Order::INVENTORY_DISPATCHED) {
+                return false;
+            }
+
+            $order->update(['payment_status' => 'expired']);
+            $this->stock->release($order);
+
+            $order->membershipRedemption()->update(['status' => 'active', 'used_at' => null]);
+            OrderStatusHistory::create([
+                'order_id' => $order->id,
+                'delivery_status_id' => $order->delivery_status_id,
+                'changed_at' => now(),
+                'notes' => 'Pembayaran kedaluwarsa (otomatis dibatalkan oleh sistem)',
+            ]);
+            Notification::create([
+                'user_id' => $order->user_id,
+                'type' => 'order',
+                'title' => 'Pesanan Kedaluwarsa #'.$order->id,
+                'message' => 'Pesanan Anda #'.$order->id.' otomatis dibatalkan karena pembayaran melewati batas waktu.',
+                'link' => FrontendUrl::to('customer.profile.index'),
+                'priority' => 'important',
+                'is_read' => false,
+            ]);
+
+            return true;
+        }, 3);
     }
     
-    private function lockCheckoutItems(array $products): void
+    private function lockCheckoutItems(array $products): array
     {
         $items = ShoppingCard::where('user_id', Auth::id())
             ->whereIn('id', array_column($products, 'cart_id'))
             ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
-        foreach ($products as $product) {
+        foreach ($products as $index => $product) {
             $item = $items->get($product['cart_id']);
             if (! $item || (int) $item->product_id !== (int) $product['produk_id']
-                || (int) $item->qty !== (int) $product['qty'] || $item->ukuran !== $product['ukuran']) {
+                || (int) $item->qty !== (int) $product['qty'] || $item->ukuran !== $product['ukuran']
+                || (isset($product['jenis_lengan']) && $item->jenis_lengan !== $product['jenis_lengan'])) {
                 throw new \DomainException('Keranjang sudah berubah. Silakan checkout ulang.');
             }
+            $products[$index]['jenis_lengan'] = $item->jenis_lengan;
         }
+
+        return $products;
     }
 
     private function createOrderItems(Order $order, array $products): void
@@ -108,6 +135,7 @@ class OrderService
                 'produk_id' => $product['produk_id'],
                 'nama_produk' => $product['nama'],
                 'ukuran' => $product['ukuran'] ?? null,
+                'jenis_lengan' => $product['jenis_lengan'],
                 'qty' => $product['qty'],
                 'harga' => $product['harga'],
                 'subtotal' => $product['subtotal'],
@@ -135,56 +163,6 @@ class OrderService
             'order_id' => $orderId, 
             'status_id' => $statusId
         ]);
-    }
-
-    private function reduceProductStock(array $products): void
-    {
-        $requestedByVariant = [];
-
-        foreach ($products as $product) {
-            $productId = $product['produk_id'];
-            $size = strtoupper(trim((string) ($product['ukuran'] ?? '')));
-            $key = $productId . '|' . $size;
-            $requestedByVariant[$key]['product_id'] = $productId;
-            $requestedByVariant[$key]['size'] = $size;
-            $requestedByVariant[$key]['qty'] = ($requestedByVariant[$key]['qty'] ?? 0) + (int) $product['qty'];
-            $requestedByVariant[$key]['name'] = $product['nama'] ?? $productId;
-        }
-
-        foreach ($requestedByVariant as $request) {
-            $produk = Produk::whereKey($request['product_id'])->lockForUpdate()->first();
-            $qty = $request['qty'];
-            $size = $request['size'];
-
-            if (!$produk) {
-                throw new \DomainException('Produk tidak ditemukan: ' . $request['name']);
-            }
-
-            $variantStock = $size !== ''
-                ? ProductSizeStock::where('produk_id', $produk->id)
-                    ->where('ukuran', $size)
-                    ->lockForUpdate()
-                    ->first()
-                : null;
-
-            if ($variantStock) {
-                if ($qty > $variantStock->stok) {
-                    throw new \DomainException('Stok "' . $produk->nama_produk . '" ukuran ' . $size . ' tidak mencukupi. Stok tersedia: ' . $variantStock->stok . '.');
-                }
-
-                $variantStock->decrement('stok', $qty);
-                $produk->forceFill([
-                    'stok' => ProductSizeStock::where('produk_id', $produk->id)->sum('stok'),
-                ])->save();
-                continue;
-            }
-
-            if ($qty > $produk->stok) {
-                throw new \DomainException('Stok "' . $produk->nama_produk . '" tidak mencukupi. Stok tersedia: ' . $produk->stok . '.');
-            }
-
-            $produk->decrement('stok', $qty);
-        }
     }
 
     public function grantMembershipRewardPoints(Order $order): void
@@ -247,7 +225,7 @@ class OrderService
     private function generateOrderNumber(): string
     {
         $prefix = config('order.order_number_prefix', 'ORD');
-        return $prefix . '-' . time() . '-' . Auth::id();
+        return $prefix.'-'.Str::ulid();
     }
     
     /**

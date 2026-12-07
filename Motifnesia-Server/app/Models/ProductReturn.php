@@ -5,10 +5,24 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ProductReturn extends Model
 {
     use HasFactory;
+
+    public const SUBMITTED = 'request_submitted';
+    public const LEGACY_REVIEW = 'legacy_review';
+    public const CHOICE = 'awaiting_resolution_choice';
+    public const APPROVED = 'approved_waiting_courier';
+    public const INSPECTION = 'courier_proof_submitted';
+    public const SHIPPING = 'awaiting_replacement_shipment';
+    public const REFUND = 'processing_refund';
+    public const EXCHANGED = 'replacement_dispatched';
+    public const REFUNDED = 'refund_recorded';
+    public const REJECTED = 'rejected';
+    public const CANCELLED = 'cancelled_by_customer';
 
     protected $table = 'returns';
 
@@ -33,7 +47,23 @@ class ProductReturn extends Model
         'approved_at',
         'rejected_at',
         'completed_at',
+        'replacement_product_id',
+        'replacement_sleeve',
+        'replacement_size',
+        'received_at',
+        'received_qty',
+        'inspected_by',
+        'inspection_note',
+        'restocked',
+        'replacement_carrier',
+        'replacement_tracking_number',
+        'refund_proof',
+        'refund_reference',
+        'refunded_at',
+        'refunded_by',
     ];
+
+    protected $hidden = ['photo_proof', 'courier_photo', 'refund_proof', 'photos', 'inspected_by', 'refunded_by'];
 
     protected $casts = [
         'refund_amount' => 'decimal:2',
@@ -44,6 +74,9 @@ class ProductReturn extends Model
         'completed_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
+        'received_at' => 'datetime',
+        'restocked' => 'boolean',
+        'refunded_at' => 'datetime',
     ];
 
     /**
@@ -78,6 +111,34 @@ class ProductReturn extends Model
         return $this->belongsTo(Produk::class);
     }
 
+    public function photos(): HasMany
+    {
+        return $this->hasMany(ReturnPhoto::class, 'return_id')->orderBy('id');
+    }
+
+    public function replacementProduct(): BelongsTo
+    {
+        return $this->belongsTo(Produk::class, 'replacement_product_id');
+    }
+
+    public function stageLabel(): string
+    {
+        return match ($this->return_stage) {
+            self::SUBMITTED => 'Menunggu tinjauan Kasir',
+            self::LEGACY_REVIEW => 'Menunggu tinjauan ulang Kasir',
+            self::CHOICE => 'Menunggu pilihan pelanggan',
+            self::APPROVED => 'Disetujui, menunggu bukti pengiriman',
+            self::INSPECTION => 'Menunggu pemeriksaan Gudang',
+            self::SHIPPING => 'Menunggu pengiriman pengganti',
+            self::REFUND => 'Menunggu pengembalian dana',
+            self::EXCHANGED => 'Produk pengganti dikirim',
+            self::REFUNDED => 'Dana dikembalikan',
+            self::CANCELLED => 'Dibatalkan pelanggan',
+            self::REJECTED => 'Ditolak',
+            default => $this->status,
+        };
+    }
+
     /**
      * Get status badge color
      */
@@ -102,23 +163,13 @@ class ProductReturn extends Model
     }
 
     /**
-     * Check if return is still within valid period (7 days from order received)
+     * Check the return window from confirmed receipt.
      */
     public static function canReturnOrder($orderId)
     {
-        $order = Order::find($orderId);
-        $deliveredStatusId = config('order.delivery_status.delivered', 5);
-        
-        if (!$order || (int) $order->delivery_status_id !== (int) $deliveredStatusId) {
-            return false;
-        }
+        $deadline = self::returnDeadlineForOrder($orderId);
 
-        $receivedDate = $order->customer_confirmed_at ?: OrderStatusHistory::where('order_id', $orderId)
-            ->where('delivery_status_id', $deliveredStatusId)
-            ->latest('changed_at')
-            ->value('changed_at') ?: $order->updated_at;
-
-        return Carbon::now()->lessThanOrEqualTo(Carbon::parse($receivedDate)->addDays(7)->endOfDay());
+        return $deadline !== null && now()->lte($deadline);
     }
 
     public static function returnDeadlineForOrder($orderId): ?Carbon
@@ -126,16 +177,11 @@ class ProductReturn extends Model
         $order = Order::find($orderId);
         $deliveredStatusId = config('order.delivery_status.delivered', 5);
 
-        if (!$order || (int) $order->delivery_status_id !== (int) $deliveredStatusId) {
+        if (! $order?->customer_confirmed_at || (int) $order->delivery_status_id !== (int) $deliveredStatusId) {
             return null;
         }
 
-        $receivedDate = $order->customer_confirmed_at ?: OrderStatusHistory::where('order_id', $orderId)
-            ->where('delivery_status_id', $deliveredStatusId)
-            ->latest('changed_at')
-            ->value('changed_at') ?: $order->updated_at;
-
-        return Carbon::parse($receivedDate)->addDays(7)->endOfDay();
+        return $order->customer_confirmed_at->addDays(3);
     }
 
     /**

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:motifnesia_mobile/core/api/api_contract.dart';
-import 'package:motifnesia_mobile/shared/forms/form_view.dart';
+import 'package:motifnesia_mobile/views/admin/components/product_form.dart';
 import 'package:motifnesia_mobile/shared/layouts/api_page.dart';
 import 'package:motifnesia_mobile/views/admin/components/product_editor.dart';
 
@@ -14,10 +14,8 @@ class CreateProductPage extends ApiPage {
 class _CreateProductPageState extends ApiPageState<CreateProductPage>
     with ProductEditor<CreateProductPage> {
   @override
-  Widget buildContent() => FormView(
-    title: 'Produk baru',
-    label: 'Simpan produk',
-    embedded: true,
+  Widget buildContent() => ProductForm(
+    api: api,
     fields: productFields({}, adding: true),
     onSubmit: (values, files) async {
       final result = asMap(

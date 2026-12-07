@@ -4,10 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ProductSizeStock;
 use App\Models\Produk;
-use App\Models\StockMovement;
-use App\Models\StockOpname;
 use App\Models\StockProcurement;
-use App\Models\Supplier;
 use App\Models\User;
 use App\Models\WarehouseStock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,7 +18,6 @@ class SupplyChainTest extends TestCase
     protected User $owner;
     protected User $gudang;
     protected User $cashier;
-    protected User $customer;
     protected Produk $product;
 
     protected function setUp(): void
@@ -59,20 +55,10 @@ class SupplyChainTest extends TestCase
             'account_status' => 'active',
         ]);
 
-        $this->customer = User::create([
-            'name' => 'test_customer',
-            'full_name' => 'Test Customer',
-            'email' => 'customer@motifnesia.test',
-            'password' => bcrypt('password123'),
-            'role' => 'customer',
-            'account_status' => 'active',
-        ]);
-
         // Create a test product
         $this->product = Produk::create([
             'nama_produk' => 'Test Batik Shirt',
             'harga' => 150000,
-            'stok' => 0,
             'kategori' => 'Pria',
             'is_active' => true,
         ]);
@@ -90,35 +76,21 @@ class SupplyChainTest extends TestCase
                 'stok' => 10,
             ]);
         }
-        $this->product->update(['stok' => 40]);
     }
 
     #[Test]
     public function guests_cannot_access_supply_chain_pages()
     {
-        $this->getJson(route('v1.admin.suppliers.index'))->assertUnauthorized();
         $this->getJson(route('v1.admin.stock-procurements.index'))->assertUnauthorized();
         $this->getJson(route('v1.admin.warehouse.index'))->assertUnauthorized();
         $this->getJson(route('v1.admin.stock-opname.index'))->assertUnauthorized();
     }
 
     #[Test]
-    public function only_owner_can_manage_suppliers()
+    public function supplier_management_routes_are_no_longer_available()
     {
-        // Cashier cannot access
-        $this->authenticate($this->cashier)
-            ->getJson(route('v1.admin.suppliers.index'))
-            ->assertStatus(403);
-
-        // Gudang cannot access
-        $this->authenticate($this->gudang)
-            ->getJson(route('v1.admin.suppliers.index'))
-            ->assertStatus(403);
-
-        // Owner can access
-        $this->authenticate($this->owner)
-            ->getJson(route('v1.admin.suppliers.index'))
-            ->assertStatus(200);
+        $this->authenticate($this->owner)->getJson('/api/v1/admin/suppliers')->assertNotFound();
+        $this->postJson('/api/v1/admin/suppliers', ['name' => 'Fixture'])->assertNotFound();
     }
 
     #[Test]
@@ -141,141 +113,93 @@ class SupplyChainTest extends TestCase
     }
 
     #[Test]
-    public function admin_can_create_supplier_which_creates_user()
+    public function procurement_creates_a_po_and_posts_only_to_warehouse_once()
     {
-        $this->authenticate($this->owner);
-
-        $response = $this->postJson(route('v1.admin.suppliers.store'), [
-            'name' => 'Batik Supplier Indotama',
-            'contact_person' => 'Budi Santoso',
-            'email' => 'budi@indotama.test',
-            'phone' => '081234567890',
-            'address' => 'Sleman, Yogyakarta',
-            'status' => 'active',
-            'notes' => 'Supplier kain premium',
-            'password' => 'supplier123',
-        ]);
-
-        $response->assertOk()->assertJsonPath('redirect', '/admin/suppliers');
-        
-        $this->assertDatabaseHas('suppliers', [
-            'name' => 'Batik Supplier Indotama',
-            'email' => 'budi@indotama.test',
-        ]);
-
-        $this->assertDatabaseHas('users', [
-            'email' => 'budi@indotama.test',
-            'role' => 'supplier',
-        ]);
-    }
-
-    #[Test]
-    public function full_procurement_workflow_succeeds()
-    {
-        // 1. Create a supplier first
-        $supplierUser = User::create([
-            'name' => 'indotama_supplier',
-            'full_name' => 'Indotama',
-            'email' => 'supplier@indotama.test',
-            'password' => bcrypt('password123'),
-            'role' => 'supplier',
-            'account_status' => 'active',
-        ]);
-
-        $supplier = Supplier::create([
-            'user_id' => $supplierUser->id,
-            'name' => 'Batik Indotama',
-            'email' => 'supplier@indotama.test',
-            'status' => 'active',
-        ]);
-
-        // 2. Admin Gudang creates procurement request
         $this->authenticate($this->gudang);
+        $this->getJson(route('v1.admin.stock-procurements.create'))
+            ->assertOk()->assertJsonMissingPath('data.suppliers');
 
         $response = $this->postJson(route('v1.admin.stock-procurements.store'), [
-            'supplier_id' => $supplier->id,
-            'note' => 'Urgent procurement',
-            'items' => [
-                $this->product->id => [
-                    'qty_s' => 5,
-                    'qty_m' => 10,
-                    'qty_l' => 0,
-                    'qty_xl' => 15,
-                ]
-            ]
+            'note' => 'Restock batik pagi',
+            'items' => [$this->product->id => ['qty_s' => 5, 'qty_m' => 10, 'qty_l' => 0, 'qty_xl' => 15]],
         ]);
 
-        $procurement = StockProcurement::latest()->first();
+        $procurement = StockProcurement::sole();
         $response->assertOk()->assertJsonPath('redirect', '/admin/stock-procurements/'.$procurement->id);
-
-        $this->assertDatabaseHas('stock_procurements', [
-            'id' => $procurement->id,
-            'supplier_id' => $supplier->id,
-            'status' => 'pending',
-        ]);
-
+        $this->assertNull($procurement->supplier_id);
+        $this->assertSame('pending', $procurement->status);
+        $this->assertSame(30, $procurement->total_qty);
         $this->assertDatabaseHas('stock_procurement_items', [
             'stock_procurement_id' => $procurement->id,
             'produk_id' => $this->product->id,
-            'qty_s' => 5,
-            'qty_m' => 10,
-            'qty_l' => 0,
-            'qty_xl' => 15,
-            'total_qty' => 30,
+            'qty_s' => 5, 'qty_m' => 10, 'qty_l' => 0, 'qty_xl' => 15, 'total_qty' => 30,
         ]);
 
-        // 3. Supplier logs in and approves the procurement
-        $this->authenticate($supplierUser);
-        
-        $response = $this->postJson(route('v1.supplier.procurements.status', $procurement), [
-            'status' => 'approved',
+        $poUrl = route('v1.admin.stock-procurements.po', $procurement);
+        $previewUrl = route('v1.admin.stock-procurements.po', ['stockProcurement' => $procurement, 'preview' => 1]);
+        $pdf = $this->get($poUrl);
+        $pdf->assertOk()->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'attachment; filename="purchase-order-'.$procurement->id.'.pdf"');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+        $preview = $this->get($previewUrl);
+        $preview->assertOk()->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'inline; filename="purchase-order-'.$procurement->id.'.pdf"');
+        $this->assertStringStartsWith('%PDF-', $preview->getContent());
+
+        $statusUrl = route('v1.admin.stock-procurements.status', $procurement);
+        $applyUrl = route('v1.admin.stock-procurements.apply-stock', $procurement);
+        $this->authenticate($this->cashier)->get($poUrl)->assertForbidden();
+        $this->get($previewUrl)->assertForbidden();
+        $this->postJson($statusUrl, ['status' => 'arrived'])->assertForbidden();
+        $this->postJson($applyUrl)->assertForbidden();
+        $this->assertSame('pending', $procurement->fresh()->status);
+
+        $this->authenticate($this->gudang)->postJson($applyUrl)->assertUnprocessable();
+        foreach (['approved', 'in_delivery', 'arrived'] as $stage) {
+            $this->postJson($statusUrl, ['status' => $stage])->assertOk();
+            $this->assertSame($stage, $procurement->fresh()->status);
+        }
+        $this->postJson($statusUrl, ['status' => 'pending'])->assertUnprocessable();
+        $this->postJson($statusUrl, ['status' => 'stock_applied'])->assertUnprocessable();
+        $this->assertDatabaseCount('stock_movements', 0);
+
+        $this->postJson($applyUrl)->assertOk()->assertJsonPath('redirect', '/admin/stock-procurements');
+        $this->postJson($applyUrl)->assertOk();
+        $this->postJson($statusUrl, ['status' => 'arrived'])->assertUnprocessable();
+        $this->assertDatabaseHas('stock_procurements', [
+            'id' => $procurement->id, 'status' => 'stock_applied', 'applied_by' => $this->gudang->id,
         ]);
-        $response->assertOk();
-        $this->assertEquals('approved', $procurement->fresh()->status);
-
-        // 4. Supplier marks as in delivery
-        $response = $this->postJson(route('v1.supplier.procurements.status', $procurement), [
-            'status' => 'in_delivery',
-        ]);
-        $response->assertOk();
-        $this->assertEquals('in_delivery', $procurement->fresh()->status);
-
-        // 5. Admin Gudang confirms arrival
-        $this->authenticate($this->gudang);
-
-        $response = $this->postJson(route('v1.admin.stock-procurements.confirm-arrived', $procurement));
-        $response->assertOk();
-        $this->assertEquals('arrived', $procurement->fresh()->status);
-
-        // Record stock counts before applying
-        $sBeforeSys = ProductSizeStock::where('produk_id', $this->product->id)->where('ukuran', 'S')->first()->stok;
-        $sBeforeWh = WarehouseStock::where('produk_id', $this->product->id)->where('ukuran', 'S')->first()->stok;
-        
-        $xlBeforeSys = ProductSizeStock::where('produk_id', $this->product->id)->where('ukuran', 'XL')->first()->stok;
-        $xlBeforeWh = WarehouseStock::where('produk_id', $this->product->id)->where('ukuran', 'XL')->first()->stok;
-
-        // 6. Admin Gudang applies stock to system & warehouse
-        $response = $this->postJson(route('v1.admin.stock-procurements.apply-stock', $procurement));
-        $response->assertOk()->assertJsonPath('redirect', '/admin/stock-procurements/'.$procurement->id);
-        $this->assertEquals('stock_applied', $procurement->fresh()->status);
-
-        // Verify stock has increased in both product_size_stocks and warehouse_stocks
-        $this->assertEquals($sBeforeSys + 5, ProductSizeStock::where('produk_id', $this->product->id)->where('ukuran', 'S')->first()->stok);
-        $this->assertEquals($sBeforeWh + 5, WarehouseStock::where('produk_id', $this->product->id)->where('ukuran', 'S')->first()->stok);
-
-        $this->assertEquals($xlBeforeSys + 15, ProductSizeStock::where('produk_id', $this->product->id)->where('ukuran', 'XL')->first()->stok);
-        $this->assertEquals($xlBeforeWh + 15, WarehouseStock::where('produk_id', $this->product->id)->where('ukuran', 'XL')->first()->stok);
-
-        // Total global product stock should increase by 30
-        $this->assertEquals(70, $this->product->fresh()->stok);
-
-        // Check stock movement records
+        $this->assertSame(40, $this->product->fresh()->stok);
+        $this->assertSame(15, $this->product->warehouseStocks()->where('ukuran', 'S')->value('stok'));
+        $this->assertSame(25, $this->product->warehouseStocks()->where('ukuran', 'XL')->value('stok'));
+        $this->assertDatabaseCount('stock_movements', 3);
         $this->assertDatabaseHas('stock_movements', [
-            'produk_id' => $this->product->id,
-            'ukuran' => 'S',
-            'movement_type' => 'procurement_applied',
-            'qty_change' => 5,
+            'produk_id' => $this->product->id, 'ukuran' => 'S', 'movement_type' => 'procurement_applied',
+            'qty_change' => 5, 'system_stock_before' => 10, 'system_stock_after' => 10,
+            'warehouse_stock_before' => 10, 'warehouse_stock_after' => 15,
         ]);
+
+        $this->postJson(route('v1.admin.stock-opname.adjust'), [
+            'produk_id' => $this->product->id, 'ukuran' => 'S',
+        ])->assertOk();
+        $this->assertSame(15, $this->product->fresh()->stockForSize('S'));
+        $this->assertSame(45, $this->product->fresh()->stok);
+        $this->assertSame(15, $this->product->warehouseStocks()->where('ukuran', 'S')->value('stok'));
+    }
+
+    #[Test]
+    public function empty_invalid_and_inactive_procurement_items_are_rejected()
+    {
+        $this->authenticate($this->gudang);
+        $store = route('v1.admin.stock-procurements.store');
+        $this->postJson($store, ['items' => [$this->product->id => ['qty_m' => 0]]])
+            ->assertUnprocessable()->assertJsonValidationErrors('items');
+        $this->postJson($store, ['items' => ['123x' => ['qty_m' => 2]]])
+            ->assertUnprocessable()->assertJsonValidationErrors('items');
+        $this->product->update(['is_active' => false]);
+        $this->postJson($store, ['items' => [$this->product->id => ['qty_m' => 2]]])
+            ->assertUnprocessable()->assertJsonValidationErrors('items');
+        $this->assertDatabaseCount('stock_procurements', 0);
     }
 
     #[Test]
@@ -286,7 +210,6 @@ class SupplyChainTest extends TestCase
         // Set discrepancy manually in database
         // Warehouse S stock is 10, but System S stock is 15
         ProductSizeStock::where('produk_id', $this->product->id)->where('ukuran', 'S')->update(['stok' => 15]);
-        $this->product->update(['stok' => 45]);
 
         $response = $this->postJson(route('v1.admin.stock-opname.adjust'), [
             'produk_id' => $this->product->id,
@@ -319,8 +242,74 @@ class SupplyChainTest extends TestCase
             'qty_change' => -5,
         ]);
     }
+
+    #[Test]
+    public function bulk_stock_opname_adjusts_only_discrepancies_for_active_products()
+    {
+        $this->product->sizeStocks()->where('ukuran', 'S')->update(['stok' => 15]);
+        $this->product->sizeStocks()->where('ukuran', 'M')->update(['stok' => 8, 'reserved_qty' => 2]);
+        $this->product->warehouseStocks()->where('ukuran', 'M')->update(['stok' => 14]);
+
+        $secondProduct = Produk::create(['nama_produk' => 'Test Batik Lain']);
+        $secondProduct->warehouseStocks()->create(['ukuran' => 'XL', 'stok' => 6]);
+        $archived = Produk::create(['nama_produk' => 'Test Batik Arsip', 'is_active' => false]);
+        $archived->warehouseStocks()->create(['ukuran' => 'L', 'stok' => 5]);
+
+        $adjustAll = route('v1.admin.stock-opname.adjust-all');
+        $index = route('v1.admin.stock-opname.index');
+        $this->authenticate($this->cashier)->postJson($adjustAll)->assertForbidden();
+        $this->assertDatabaseCount('stock_opnames', 0);
+
+        $this->authenticate($this->gudang)->getJson($index)->assertOk()->assertJsonPath('data.hasAdjustments', true);
+        $this->postJson($adjustAll)->assertOk()
+            ->assertJsonPath('redirect', '/admin/stock-opname')
+            ->assertJsonPath('flash.success', 'Stok sistem untuk 3 varian produk berhasil disesuaikan.');
+        $this->assertSame(10, $this->product->fresh()->stockForSize('S'));
+        $this->assertDatabaseHas('product_size_stocks', [
+            'produk_id' => $this->product->id, 'ukuran' => 'M', 'stok' => 12, 'reserved_qty' => 2,
+        ]);
+        $this->assertSame(14, $this->product->warehouseStocks()->where('ukuran', 'M')->value('stok'));
+        $this->assertSame(6, $secondProduct->fresh()->stockForSize('XL'));
+        $this->assertDatabaseMissing('product_size_stocks', ['produk_id' => $archived->id]);
+        $this->getJson($index)->assertOk()->assertJsonPath('data.hasAdjustments', false);
+
+        $this->authenticate($this->owner)->postJson($adjustAll)->assertOk()
+            ->assertJsonPath('flash.success', 'Semua stok sistem sudah sesuai.');
+        $this->assertDatabaseCount('stock_opnames', 3);
+        $this->assertDatabaseCount('stock_movements', 3);
+    }
+
+    #[Test]
+    public function procurement_and_opname_track_same_size_separately_by_sleeve()
+    {
+        $store = route('v1.admin.stock-procurements.store');
+        $variant = ['produk_id' => $this->product->id, 'ukuran' => 'M', 'jenis_lengan' => 'panjang'];
+        ProductSizeStock::create($variant + ['stok' => 4, 'reserved_qty' => 1]);
+        WarehouseStock::create($variant + ['stok' => 5]);
+        $this->authenticate($this->gudang)->postJson($store, [
+            'items' => [$this->product->id => ['qty_m' => 2]],
+        ])->assertUnprocessable();
+        $this->assertDatabaseCount('stock_procurements', 0);
+
+        $this->postJson($store, ['items' => [$this->product->id => [
+            'pendek' => ['qty_m' => 2], 'panjang' => ['qty_m' => 7],
+        ]]])->assertOk();
+        $procurement = StockProcurement::sole();
+        $this->assertSame(9, $procurement->total_qty);
+        $this->assertDatabaseHas('stock_procurement_items', ['jenis_lengan' => 'panjang', 'qty_m' => 7]);
+        $this->postJson(route('v1.admin.stock-procurements.status', $procurement), ['status' => 'arrived'])->assertOk();
+        $this->postJson(route('v1.admin.stock-procurements.apply-stock', $procurement))->assertOk();
+        $this->assertDatabaseHas('warehouse_stocks', $variant + ['stok' => 12]);
+        $this->assertDatabaseHas('product_size_stocks', $variant + ['stok' => 4, 'reserved_qty' => 1]);
+
+        $this->postJson(route('v1.admin.stock-opname.adjust-all'))->assertOk();
+        $this->assertSame(12, $this->product->fresh()->stockForSize('M', 'pendek'));
+        $this->assertSame(11, $this->product->fresh()->stockForSize('M', 'panjang'));
+        $this->assertDatabaseHas('stock_opnames', $variant + ['difference' => 7]);
+    }
+
     private function authenticate(User $user): self
     {
-        return $this->withToken($user->createToken('supply-chain-test')->plainTextToken);
+        return $this->withToken($user->createToken('supply-chain-test', ['motifnesia:v1'])->plainTextToken);
     }
 }

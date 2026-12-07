@@ -9,4 +9,4 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('app:release-expired-stocks')->hourly();
+Schedule::command('app:release-expired-stocks')->everyMinute()->withoutOverlapping(5);

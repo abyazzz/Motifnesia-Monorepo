@@ -27,9 +27,10 @@ class ProofMedia
             'payment' => 'assets/paymentProof/',
             'return' => 'returns/',
             'courier' => 'returns/courier/',
+            default => null,
         };
 
-        if (str_starts_with($path, $legacyPrefix)) {
+        if ($legacyPrefix !== null && str_starts_with($path, $legacyPrefix)) {
             $path = 'order-proofs/legacy/'.$path;
             $prefix = 'order-proofs/legacy/'.$legacyPrefix;
         }

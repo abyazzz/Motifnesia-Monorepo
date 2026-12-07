@@ -3,7 +3,9 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
+use App\Services\ProductPhotoService;
+use App\Services\ProductService;
 
 class UpdateProductRequest extends FormRequest
 {
@@ -12,7 +14,7 @@ class UpdateProductRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return Auth::check() && Auth::user()->role === 'admin';
+        return Gate::allows('is-gudang');
     }
 
     /**
@@ -34,15 +36,14 @@ class UpdateProductRequest extends FormRequest
             'process'       => 'nullable|string|max:100',
             'sku'           => 'nullable|string|max:50|unique:produk,sku,' . $productId,
             'tags'          => 'nullable|string|max:255',
-            'ukuran'        => 'nullable|string|max:10',
-            'size_stocks'   => 'nullable|array',
+            'ukuran'        => 'nullable|string|max:50',
+            'size_stocks'   => 'nullable|array:S,M,L,XL',
             'size_stocks.*' => 'nullable|integer|min:0',
             'jenis_lengan'  => 'nullable|string|max:50',
             'diskon_persen' => 'nullable|integer|min:0|max:100',
-            'image'         => 'nullable|image|mimes:png,jpg,jpeg,webp|max:5120',
             'notify_members' => 'nullable|boolean',
             'filosofi_motif' => 'nullable|string',
-        ];
+        ] + ProductService::variantStockRules() + ProductPhotoService::rules();
     }
 
     /**
@@ -77,7 +78,7 @@ class UpdateProductRequest extends FormRequest
             'price.min'     => ':attribute tidak boleh kurang dari 0.',
             'sku.unique'    => ':attribute sudah digunakan.',
             'image.image'   => ':attribute harus berupa gambar.',
-            'image.max'     => 'Ukuran :attribute maksimal 5MB.',
+            'image.max'     => 'Ukuran :attribute maksimal 2 MB.',
         ];
     }
 }

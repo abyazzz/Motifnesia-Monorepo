@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:motifnesia_mobile/app/routes/navigation.dart';
 import 'package:motifnesia_mobile/core/api/api_contract.dart';
 import 'package:motifnesia_mobile/core/api/motifnesia_api.dart';
@@ -21,11 +20,17 @@ class ProductDetailPage extends ApiPage {
 
 class _ProductDetailPageState extends ApiPageState<ProductDetailPage> {
   String? size;
+  int selectedPhoto = 0;
 
   @override
   Widget buildContent() {
     final product = asMap(data['product']);
     final code = idOf(product);
+    final photos = records(product['photos']);
+    final currentPhoto = selectedPhoto < photos.length ? selectedPhoto : 0;
+    final image = photos.isEmpty
+        ? productImage(product)
+        : photos[currentPhoto]['url'];
     final variants = asMap(product['size_stocks']);
     final reviews = records(data['reviews']);
     final related = records(data['relatedProducts']);
@@ -36,15 +41,35 @@ class _ProductDetailPageState extends ApiPageState<ProductDetailPage> {
           context: context,
           builder: (dialog) => Dialog(
             child: InteractiveViewer(
-              child: Photo(api, productImage(product), fit: BoxFit.contain),
+              child: Photo(api, image, fit: BoxFit.contain),
             ),
           ),
         ),
-        child: AspectRatio(
-          aspectRatio: 1.22,
-          child: Photo(api, productImage(product)),
-        ),
+        child: AspectRatio(aspectRatio: 1.22, child: Photo(api, image)),
       ),
+      if (photos.length > 1)
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final (index, photo) in photos.indexed)
+              OutlinedButton(
+                onPressed: () => setState(() => selectedPhoto = index),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.all(4),
+                  side: BorderSide(
+                    color: currentPhoto == index
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+                child: Semantics(
+                  label: 'Lihat foto ${index + 1}',
+                  selected: currentPhoto == index,
+                  child: Photo(api, photo['url'], width: 48, height: 48),
+                ),
+              ),
+          ],
+        ),
       PageHeading(productName(product), subtitle: text(product['kategori'])),
       Wrap(
         spacing: 10,
@@ -144,35 +169,6 @@ class _ProductDetailPageState extends ApiPageState<ProductDetailPage> {
                 ),
               ], follow: true);
             }),
-            actionButton(
-              'Beli via WhatsApp',
-              Icons.chat_outlined,
-              size == null
-                  ? null
-                  : () async {
-                      const phone = String.fromEnvironment(
-                        'MOTIFNESIA_WHATSAPP',
-                        defaultValue: '6281234567890',
-                      );
-                      const web = String.fromEnvironment(
-                        'MOTIFNESIA_WEB_URL',
-                        defaultValue: 'http://127.0.0.1:8001',
-                      );
-                      final productLink = Uri.parse(
-                        web,
-                      ).resolve('/products/$code');
-                      final uri = Uri.https('wa.me', '/$phone', {
-                        'text':
-                            'Halo Motifnesia, saya tertarik dengan ${productName(product)} ukuran $size ( ${money(productPrice(product))} ). $productLink',
-                      });
-                      if (!await launchUrl(
-                            uri,
-                            mode: LaunchMode.externalApplication,
-                          ) &&
-                          mounted)
-                        feedback('WhatsApp tidak dapat dibuka.');
-                    },
-            ),
           ]),
         ]),
       ),

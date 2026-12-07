@@ -46,7 +46,7 @@
             <textarea name="caption" rows="3" class="w-full px-4 py-3 bg-slate-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-amber-500" placeholder="Contoh: Voucher hanya berlaku untuk pembelian batik tertentu sampai akhir bulan.">{{ old('caption', $broadcastCaption ?? '') }}</textarea>
             <p class="text-slate-500 text-xs mt-2">Keterangan ini akan masuk ke bagian caption/deskripsi email otomatis.</p>
         </div>
-        <button type="submit" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition-all">
+        <button type="submit" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition-colors">
             <i class="ri-mail-send-line"></i> Kirim Email Member
         </button>
     </form>

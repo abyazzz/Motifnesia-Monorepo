@@ -8,10 +8,10 @@ use App\Models\User;
 
 class AdminUserSeeder extends Seeder
 {
-    public function run()
+    public function run(): void
     {
         // 1. Existing Legacy Admin
-        User::updateOrCreate(
+        User::firstOrCreate(
             ['email' => 'admin@motifnesia.com'],
             [
                 'name' => 'admin',
@@ -23,55 +23,19 @@ class AdminUserSeeder extends Seeder
         );
 
         // 2. Demo Owner
-        User::updateOrCreate(
-            ['email' => 'owner@motifnesia.com'],
-            [
-                'name' => 'owner',
-                'full_name' => 'Owner Motifnesia',
-                'password' => Hash::make('owner123'),
-                'role' => 'admin',
-                'admin_role' => 'owner',
-            ]
-        );
+        $this->syncAdmin('owner', 'Super Admin Owner', fn () => Hash::make('owner123'));
 
         // 3. Demo Finance
-        User::updateOrCreate(
-            ['email' => 'finance@motifnesia.com'],
-            [
-                'name' => 'finance',
-                'full_name' => 'Finance Motifnesia',
-                'password' => Hash::make('finance123'),
-                'role' => 'admin',
-                'admin_role' => 'finance',
-            ]
-        );
+        $this->syncAdmin('finance', 'Admin Finance', fn () => Hash::make('finance123'));
 
         // 4. Demo Kasir
-        User::updateOrCreate(
-            ['email' => 'kasir@motifnesia.com'],
-            [
-                'name' => 'kasir',
-                'full_name' => 'Kasir Motifnesia',
-                'password' => Hash::make('kasir123'),
-                'role' => 'admin',
-                'admin_role' => 'kasir',
-            ]
-        );
+        $this->syncAdmin('kasir', 'Admin Kasir', fn () => Hash::make('kasir123'));
 
         // 5. Demo Gudang
-        User::updateOrCreate(
-            ['email' => 'gudang@motifnesia.com'],
-            [
-                'name' => 'gudang',
-                'full_name' => 'Gudang Motifnesia',
-                'password' => Hash::make('gudang123'),
-                'role' => 'admin',
-                'admin_role' => 'gudang',
-            ]
-        );
+        $this->syncAdmin('gudang', 'Admin Gudang', fn () => Hash::make('gudang123'));
 
         // 6. Customer abay
-        User::updateOrCreate(
+        User::firstOrCreate(
             ['email' => 'abay@gmail.com'],
             [
                 'name' => 'abay',
@@ -80,5 +44,25 @@ class AdminUserSeeder extends Seeder
                 'role' => 'customer',
             ]
         );
+    }
+
+    private function syncAdmin(string $role, string $fullName, \Closure $passwordHash): void
+    {
+        $user = User::firstOrNew(['email' => "{$role}@motifnesia.com"]);
+
+        if ($user->exists && $user->role !== 'admin') {
+            throw new \LogicException("Email seed untuk admin {$role} sudah dipakai akun non-admin.");
+        }
+
+        if (! $user->exists) {
+            $user->name = $role;
+            $user->password = $passwordHash();
+        }
+
+        $user->fill([
+            'full_name' => $fullName,
+            'role' => 'admin',
+            'admin_role' => $role,
+        ])->save();
     }
 }

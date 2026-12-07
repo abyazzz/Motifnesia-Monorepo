@@ -51,6 +51,16 @@ class AppRouter {
       current = session.home;
     }
 
+    if (Uri.parse(current).path == '/admin/order-status' &&
+        session.role == 'admin' &&
+        !session.allows('is-kasir')) {
+      current = switch (session.viewer['admin_role']) {
+        'finance' => '/admin/payments',
+        'gudang' => '/admin/packing',
+        _ => current,
+      };
+    }
+
     final uri = Uri.parse(current);
     AppRoute? route;
     for (final candidate in _routes) {

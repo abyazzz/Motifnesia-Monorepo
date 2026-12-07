@@ -1,0 +1,47 @@
+usecase-beta
+    %% TARGET: nama dan aktor UC mengikuti indeks skenario.
+    %% Relasi dan use case pendukung adalah PROPOSED; lihat README.
+    direction LR
+
+    actor Guest("Guest")
+    actor Customer("Customer")
+    actor Owner("Super Admin Owner")
+    actor Finance("Admin Finance")
+    actor Kasir("Admin Kasir")
+    actor Gudang("Admin Gudang")
+
+    systemBoundary "MotifNesia"
+        UC01("UC-01 Login")
+        UC02("UC-02 Registrasi Akun")
+        UC03("UC-03 Mengatur Ulang Kata Sandi")
+        UC04("UC-04 Logout")
+        UC05("UC-05 Melihat Profil")
+        UC06("UC-06 Mengelola Profil")
+        UC07("UC-07 Mengelola Pengguna dan Hak Akses")
+        UC08("UC-08 Mengelola Data Pelanggan")
+    end
+
+    Customer -- UC01
+    Owner -- UC01
+    Finance -- UC01
+    Kasir -- UC01
+    Gudang -- UC01
+    Guest -- UC02
+    Guest -- UC03
+    Customer -- UC03
+    Owner -- UC03
+    Finance -- UC03
+    Kasir -- UC03
+    Gudang -- UC03
+    Customer -- UC04
+    Owner -- UC04
+    Finance -- UC04
+    Kasir -- UC04
+    Gudang -- UC04
+    Customer -- UC05
+    Customer -- UC06
+    Owner -- UC07
+    Kasir -- UC08
+    Owner -- UC08
+
+    %% Relasi PROPOSED berdasarkan skenario; bukan urutan waktu.

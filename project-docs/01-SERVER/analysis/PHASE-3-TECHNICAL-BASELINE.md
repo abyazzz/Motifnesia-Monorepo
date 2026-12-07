@@ -27,7 +27,7 @@ Pivot dengan unique gabungan tidak otomatis unik pada masing-masing kolom. Polym
 
 ## Class TARGET
 
-[Target](../design/CLASS-DIAGRAM/TARGET-DESIGN.md) mencatat 18 class PROPOSED, method, tanggung jawab dan UC. [Review](DESIGN-REVIEW.md) mengaitkan tiap usulan ke KF, UC dan kandidat reuse. **Tidak ada daftar class baru yang sudah terbukti wajib dibuat sebagai class terpisah.** Kapabilitas gateway/callback, reservasi, receipt, shipment, retur/refund, ledger, PO, notifikasi dan laporan diperlukan sesuai kebutuhan, sementara pilihan Controller, Service, Adapter atau Job dan reuse menunggu desain teknis tim.
+Baseline Phase 3 mencatat 18 class PROPOSED. [Audit terbaru](../design/CLASS-DIAGRAM/AUDIT-USE-CASE.md) menambahkan empat opsi; [target saat ini](../design/CLASS-DIAGRAM/TARGET-DESIGN.md) mencatat 22 class, method, tanggung jawab dan UC. [Review awal](DESIGN-REVIEW.md) mengaitkan usulan awal ke KF, UC dan kandidat reuse. **Tidak ada daftar class baru yang sudah terbukti wajib dibuat sebagai class terpisah.** Kapabilitas gateway/callback, reservasi, receipt, shipment, retur/refund, ledger, PO, notifikasi dan laporan diperlukan sesuai kebutuhan, sementara pilihan Controller, Service, Adapter atau Job dan reuse menunggu desain teknis tim.
 
 Prinsip evaluasi. Controller mengautentikasi permintaan dan membatasi input. Service atau action menangani transaksi domain. Adapter menyekat provider. Job hanya dipilih bila kebutuhan antrean disetujui. Model mewakili data dan relasi. Hindari dua komponen memegang mutasi stok atau ledger yang sama tanpa batas tanggung jawab.
 

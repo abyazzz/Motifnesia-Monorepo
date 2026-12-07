@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\AssetUrl;
+use App\Support\ProductVariant;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -13,14 +14,12 @@ class Produk extends Model
     protected $table = 'produk';
 
     protected $fillable = [
-        'gambar',
         'nama_produk',
         'harga',
         'material',
         'proses',
         'sku',
         'tags',
-        'stok',
         'ukuran',
         'kategori',
         'gender',
@@ -34,10 +33,15 @@ class Produk extends Model
         'filosofi_motif',
     ];
 
+    protected $appends = ['gambar', 'stok', 'variant_stocks'];
+
+    protected $with = ['coverPhoto', 'sizeStocks'];
+
+    protected $hidden = ['coverPhoto'];
+
     protected $casts = [
         'harga' => 'decimal:2',
         'harga_diskon' => 'decimal:2',
-        'stok' => 'integer',
         'terjual' => 'integer',
         'is_active' => 'boolean',
         'archived_at' => 'datetime',
@@ -57,6 +61,29 @@ class Produk extends Model
         return $this->hasMany(ProductSizeStock::class, 'produk_id');
     }
 
+    public function coverPhoto()
+    {
+        return $this->belongsTo(ProductPhoto::class, 'id_gambar_produk');
+    }
+
+    public function photos()
+    {
+        return $this->hasMany(ProductPhoto::class, 'produk_id')->orderBy('id');
+    }
+
+    public function getGambarAttribute(): ?string
+    {
+        return $this->coverPhoto?->path;
+    }
+
+    public function photoGallery(): array
+    {
+        return $this->photos->map(fn (ProductPhoto $photo) => [
+            'id' => $photo->id,
+            'url' => AssetUrl::product($photo->path),
+        ])->all();
+    }
+
     public function warehouseStocks()
     {
         return $this->hasMany(WarehouseStock::class, 'produk_id');
@@ -72,19 +99,40 @@ class Produk extends Model
         return $this->sizeStocks()->where('stok', '>', 0);
     }
 
-    public function stockForSize(?string $size): int
+    public function getStokAttribute(): int
     {
-        if (! $size) {
-            return (int) $this->stok;
+        return (int) $this->sizeStocks->sum('stok');
+    }
+
+    public function getVariantStocksAttribute(): array
+    {
+        $stocks = [];
+        foreach ($this->sizeStocks as $stock) {
+            $stocks[$stock->jenis_lengan][$stock->ukuran] = $stock->stok;
         }
 
-        if ($this->relationLoaded('sizeStocks')) {
-            $stock = $this->sizeStocks->firstWhere('ukuran', $size);
-            return $stock ? (int) $stock->stok : (int) $this->stok;
-        }
+        return $stocks;
+    }
 
-        $stock = $this->sizeStocks()->where('ukuran', $size)->first();
-        return $stock ? (int) $stock->stok : (int) $this->stok;
+    public function totalsBySize(): array
+    {
+        return $this->sizeStocks->groupBy('ukuran')->map(fn ($stocks) => (int) $stocks->sum('stok'))->all();
+    }
+
+    public function sleeveForSize(?string $size): ?string
+    {
+        $sleeves = $this->sizeStocks->where('ukuran', strtoupper(trim((string) $size)))
+            ->pluck('jenis_lengan')->unique();
+
+        return $sleeves->count() === 1 ? $sleeves->first() : null;
+    }
+
+    public function stockForSize(?string $size, ?string $sleeve = null): int
+    {
+        $size = strtoupper(trim((string) $size));
+        $sleeve = $sleeve === null ? $this->sleeveForSize($size) : ProductVariant::sleeve($sleeve);
+
+        return (int) ($this->variant_stocks[$sleeve][$size] ?? 0);
     }
 
     public function getImageUrlAttribute(): string

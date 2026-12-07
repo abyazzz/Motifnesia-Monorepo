@@ -97,17 +97,18 @@ Model. [UserAddress](../../../../Motifnesia-Server/app/Models/UserAddress.php#L8
 
 Model. [Produk](../../../../Motifnesia-Server/app/Models/Produk.php#L9)
 
+Stok total pada respons produk dihitung dari saldo jual semua kombinasi lengan dan ukuran di `product_size_stocks`. Kolom `ukuran` dan `jenis_lengan` lama pada `produk` menjadi metadata kompatibilitas. Migrasi varian memakai tipe lengan yang tercatat untuk backfill stok, PO, mutasi, opname, keranjang, dan rincian transaksi lama. Jika tipe tidak tercatat, defaultnya `pendek`. Rollback ditolak jika suatu tabel menyimpan kedua jenis lengan untuk produk yang sama. [Migrasi varian](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php) Migrasi tahap 2 memindahkan stok lama dan menghapus kolom `produk.stok`. [Migrasi neraca stok per ukuran](../../../../Motifnesia-Server/database/migrations/2026_12_01_000001_use_stock_balances_by_size.php)
+
 | Kolom | Blueprint | Null | Kunci | Definisi dan bukti |
 | --- | --- | --- | --- | --- |
 | `id` | `increments` | tidak | PK | `$table->increments('id')` · [2025_11_23_000001_create_produk_table.php](../../../../Motifnesia-Server/database/migrations/2025_11_23_000001_create_produk_table.php#L17) |
-| `gambar` | `string(255)` | ya | — | `$table->string('gambar', 255)->nullable()` · [2025_11_23_000001_create_produk_table.php](../../../../Motifnesia-Server/database/migrations/2025_11_23_000001_create_produk_table.php#L18) |
+| `id_gambar_produk` | `foreignId` | ya | FK | Foto utama, menunjuk `gambar_produk.id`. |
 | `nama_produk` | `string(100)` | ya | — | `$table->string('nama_produk', 100)->nullable()` · [2025_11_23_000001_create_produk_table.php](../../../../Motifnesia-Server/database/migrations/2025_11_23_000001_create_produk_table.php#L19) |
 | `harga` | `decimal(10, 2)` | ya | — | `$table->decimal('harga', 10, 2)->nullable()` · [2025_11_23_000001_create_produk_table.php](../../../../Motifnesia-Server/database/migrations/2025_11_23_000001_create_produk_table.php#L20) |
 | `material` | `string(100)` | ya | — | `$table->string('material', 100)->nullable()` · [2025_11_23_000001_create_produk_table.php](../../../../Motifnesia-Server/database/migrations/2025_11_23_000001_create_produk_table.php#L21) |
 | `proses` | `string(100)` | ya | — | `$table->string('proses', 100)->nullable()` · [2025_11_23_000001_create_produk_table.php](../../../../Motifnesia-Server/database/migrations/2025_11_23_000001_create_produk_table.php#L22) |
 | `sku` | `string(50)` | ya | — | `$table->string('sku', 50)->nullable()` · [2025_11_23_000001_create_produk_table.php](../../../../Motifnesia-Server/database/migrations/2025_11_23_000001_create_produk_table.php#L23) |
 | `tags` | `string(255)` | ya | — | `$table->string('tags', 255)->nullable()` · [2025_11_23_000001_create_produk_table.php](../../../../Motifnesia-Server/database/migrations/2025_11_23_000001_create_produk_table.php#L24) |
-| `stok` | `integer` | tidak | — | `$table->integer('stok')->default(0)` · [2025_11_23_000001_create_produk_table.php](../../../../Motifnesia-Server/database/migrations/2025_11_23_000001_create_produk_table.php#L25) |
 | `kategori` | `string(50)` | ya | — | `$table->string('kategori', 50)->nullable()` · [2025_11_23_000001_create_produk_table.php](../../../../Motifnesia-Server/database/migrations/2025_11_23_000001_create_produk_table.php#L26) |
 | `jenis_lengan` | `string(50)` | ya | — | `$table->string('jenis_lengan', 50)->nullable()` · [2025_11_23_000001_create_produk_table.php](../../../../Motifnesia-Server/database/migrations/2025_11_23_000001_create_produk_table.php#L27) |
 | `terjual` | `integer` | tidak | — | `$table->integer('terjual')->default(0)->change()` · [2025_12_14_144811_change_terjual_to_integer_in_produk_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_14_144811_change_terjual_to_integer_in_produk_table.php#L28) |
@@ -123,7 +124,21 @@ Model. [Produk](../../../../Motifnesia-Server/app/Models/Produk.php#L9)
 | `archived_at` | `timestamp` | ya | — | `$table->timestamp('archived_at')->nullable()->after('is_active')` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L73) |
 | `filosofi_motif` | `text` | ya | — | `$table->text('filosofi_motif')->nullable()->after('deskripsi')` · [2026_06_09_050041_add_filosofi_motif_to_produk_table.php](../../../../Motifnesia-Server/database/migrations/2026_06_09_050041_add_filosofi_motif_to_produk_table.php#L15) |
 
+### gambar_produk
+
+Model. [ProductPhoto](../../../../Motifnesia-Server/app/Models/ProductPhoto.php) · [Migrasi galeri](../../../../Motifnesia-Server/database/migrations/2026_11_30_000001_create_gambar_produk_table.php)
+
+| Kolom | Blueprint | Null | Kunci | Definisi |
+| --- | --- | --- | --- | --- |
+| `id` | `id` | tidak | PK | Identitas foto yang tetap saat file diganti. |
+| `produk_id` | `unsignedInteger` | tidak | FK | Pemilik foto, menunjuk `produk.id`. |
+| `path` | `string(255)` | tidak | — | Lokasi file foto. |
+
+Migrasi menyalin path lama dari `produk.gambar` ke foto utama sebelum menghapus kolom lama. Produk lama tanpa foto masih memakai placeholder sampai diedit. Rollback mengembalikan path foto utama ke kolom lama. Simpan cadangan tabel galeri bila foto tambahan perlu dipertahankan selama rollback.
+
 ### product_size_stocks
+
+Satu saldo per `(produk_id, ukuran, jenis_lengan)` untuk stok yang tersedia dijual dan qty pesanan yang sudah ditahan. Stock Opname mempublikasikan selisih dari saldo fisik setelah mengurangi reservasi. Stok jual dikurangi saat reservasi. Ketika pesanan dikirim, saldo fisik dan reservasi dikurangi satu kali. [OrderStockService](../../../../Motifnesia-Server/app/Services/OrderStockService.php)
 
 Model. [ProductSizeStock](../../../../Motifnesia-Server/app/Models/ProductSizeStock.php#L8)
 
@@ -132,13 +147,15 @@ Model. [ProductSizeStock](../../../../Motifnesia-Server/app/Models/ProductSizeSt
 | `id` | `id` | tidak | PK | `$table->id()` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L79) |
 | `produk_id` | `unsignedInteger` | tidak | FK | `$table->unsignedInteger('produk_id')` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L80) |
 | `ukuran` | `string(20)` | tidak | — | `$table->string('ukuran', 20)` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L81) |
+| `jenis_lengan` | `string(8)` | tidak | — | `pendek` atau `panjang`. Default `pendek` untuk data lama. [Migrasi varian](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php) |
 | `sku` | `string` | ya | — | `$table->string('sku')->nullable()` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L82) |
 | `stok` | `unsignedInteger` | tidak | — | `$table->unsignedInteger('stok')->default(0)` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L83) |
+| `reserved_qty` | `unsignedInteger` | tidak | — | Default 0. Jumlah yang ditahan untuk pesanan aktif. [Migrasi tahap 2](../../../../Motifnesia-Server/database/migrations/2026_12_01_000001_use_stock_balances_by_size.php) |
 | `low_stock_threshold` | `unsignedInteger` | tidak | — | `$table->unsignedInteger('low_stock_threshold')->default(5)` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L84) |
 | `created_at` | `timestamp` | ya | — | `$table->timestamps()` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L85) |
 | `updated_at` | `timestamp` | ya | — | `$table->timestamps()` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L85) |
 
-Indeks/constraint tambahan. `unique(['produk_id', 'ukuran'])` [migration](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L88), `index(['produk_id', 'stok'])` [migration](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L89)
+Indeks/constraint tambahan. `unique(['produk_id', 'ukuran', 'jenis_lengan'])` [Migrasi varian](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php), `index(['produk_id', 'stok'])` [migration](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L89)
 
 ### reviews
 
@@ -178,6 +195,7 @@ Model. [ShoppingCard](../../../../Motifnesia-Server/app/Models/ShoppingCard.php#
 | `user_id` | `unsignedBigInteger` | ya | FK | `$table->unsignedBigInteger('user_id')->nullable()` · [2025_12_06_000015_create_shopping_card_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_06_000015_create_shopping_card_table.php#L12) |
 | `product_id` | `unsignedInteger` | ya | FK | `$table->unsignedInteger('product_id')->nullable()` · [2025_12_06_000015_create_shopping_card_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_06_000015_create_shopping_card_table.php#L13) |
 | `ukuran` | `string(10)` | ya | — | `$table->string('ukuran', 10)->nullable()` · [2025_12_06_000015_create_shopping_card_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_06_000015_create_shopping_card_table.php#L14) |
+| `jenis_lengan` | `string(8)` | tidak | — | `pendek` atau `panjang`. Default `pendek` untuk data lama. [Migrasi varian](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php) |
 | `qty` | `integer` | tidak | — | `$table->integer('qty')->default(1)` · [2025_12_06_000015_create_shopping_card_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_06_000015_create_shopping_card_table.php#L15) |
 | `created_at` | `timestamp` | ya | — | `$table->timestamps()` · [2025_12_06_000015_create_shopping_card_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_06_000015_create_shopping_card_table.php#L16) |
 | `updated_at` | `timestamp` | ya | — | `$table->timestamps()` · [2025_12_06_000015_create_shopping_card_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_06_000015_create_shopping_card_table.php#L16) |
@@ -253,12 +271,15 @@ Model. [AuditLog](../../../../Motifnesia-Server/app/Models/AuditLog.php#L7)
 
 Model. [Order](../../../../Motifnesia-Server/app/Models/Order.php#L8)
 
+Pesanan Midtrans menyimpan `midtrans_channel` untuk kanal yang dipilih saat checkout, `midtrans_snap_token` dalam bentuk terenkripsi, dan `midtrans_page_expires_at` untuk pemeriksaan sesi yang belum menghasilkan transaksi. `order_number` menjadi referensi pesanan di Midtrans. `payment_number` menyimpan ID transaksi Midtrans setelah settlement terkonfirmasi. [Migrasi pembayaran Midtrans](../../../../Motifnesia-Server/database/migrations/2026_12_04_000001_add_midtrans_checkout_to_orders.php)
+
 | Kolom | Blueprint | Null | Kunci | Definisi dan bukti |
 | --- | --- | --- | --- | --- |
 | `id` | `id` | tidak | PK | `$table->id()` · [2025_12_11_100001_create_orders_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100001_create_orders_table.php#L12) |
 | `user_id` | `foreignId` | tidak | FK | `$table->foreignId('user_id')->constrained('users')` · [2025_12_11_100001_create_orders_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100001_create_orders_table.php#L13) |
 | `order_number` | `string` | tidak | UK | `$table->string('order_number')->unique()` · [2025_12_11_100001_create_orders_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100001_create_orders_table.php#L14) |
 | `alamat` | `text` | tidak | — | `$table->text('alamat')` · [2025_12_11_100001_create_orders_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100001_create_orders_table.php#L15) |
+| `delivery_recipient` | `json` | ya | — | Nama, nomor telepon, dan alamat penerima dari alamat yang dipilih saat checkout. [Migrasi pengiriman](../../../../Motifnesia-Server/database/migrations/2026_12_05_000001_create_order_shipments_table.php) |
 | `metode_pengiriman_id` | `foreignId` | tidak | FK | `$table->foreignId('metode_pengiriman_id')->constrained('metode_pengiriman')` · [2025_12_11_100001_create_orders_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100001_create_orders_table.php#L16) |
 | `metode_pembayaran_id` | `foreignId` | tidak | FK | `$table->foreignId('metode_pembayaran_id')->constrained('metode_pembayaran')` · [2025_12_11_100001_create_orders_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100001_create_orders_table.php#L17) |
 | `delivery_status_id` | `foreignId` | tidak | FK | `$table->foreignId('delivery_status_id')->constrained('delivery_status')` · [2025_12_11_100001_create_orders_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100001_create_orders_table.php#L18) |
@@ -271,6 +292,7 @@ Model. [Order](../../../../Motifnesia-Server/app/Models/Order.php#L8)
 | `voucher_code` | `string` | ya | — | `$table->string('voucher_code')->nullable()->after('membership_redemption_id')` · [2026_05_23_000001_sync_membership_voucher_and_review_moderation.php](../../../../Motifnesia-Server/database/migrations/2026_05_23_000001_sync_membership_voucher_and_review_moderation.php#L22) |
 | `voucher_discount` | `decimal(15, 2)` | tidak | — | `$table->decimal('voucher_discount', 15, 2)->default(0)->after('voucher_code')` · [2026_05_23_000001_sync_membership_voucher_and_review_moderation.php](../../../../Motifnesia-Server/database/migrations/2026_05_23_000001_sync_membership_voucher_and_review_moderation.php#L26) |
 | `payment_status` | `string(40)` | tidak | — | `$table->string('payment_status', 40)->default('waiting_verification')->after('payment_number')` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L13) |
+| `inventory_status` | `string(16)` | ya | — | Penanda `reserved`, `dispatched`, atau `released` untuk mencegah mutasi berulang. Null pada histori yang tidak ikut pelacakan. [Migrasi tahap 2](../../../../Motifnesia-Server/database/migrations/2026_12_01_000001_use_stock_balances_by_size.php) |
 | `payment_deadline_at` | `timestamp` | ya | — | `$table->timestamp('payment_deadline_at')->nullable()->after('payment_status')` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L17) |
 | `paid_at` | `timestamp` | ya | — | `$table->timestamp('paid_at')->nullable()->after('payment_deadline_at')` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L21) |
 | `payment_verified_at` | `timestamp` | ya | — | `$table->timestamp('payment_verified_at')->nullable()->after('paid_at')` · [2026_06_08_000001_add_ecommerce_flow_fields.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_000001_add_ecommerce_flow_fields.php#L25) |
@@ -281,6 +303,10 @@ Model. [Order](../../../../Motifnesia-Server/app/Models/Order.php#L8)
 | `payment_proof` | `string` | ya | — | `$table->string('payment_proof')->nullable()->after('payment_note')` · [2026_06_08_083000_add_payment_proof_to_orders_table.php](../../../../Motifnesia-Server/database/migrations/2026_06_08_083000_add_payment_proof_to_orders_table.php#L15) |
 | `membership_tier` | `string` | ya | — | `$table->string('membership_tier')->nullable()->after('voucher_discount')` · [2026_06_09_050240_add_membership_tier_discount_to_orders_table.php](../../../../Motifnesia-Server/database/migrations/2026_06_09_050240_add_membership_tier_discount_to_orders_table.php#L15) |
 | `membership_tier_discount` | `decimal(15, 2)` | tidak | — | `$table->decimal('membership_tier_discount', 15, 2)->default(0.0)->after('membership_tier')` · [2026_06_09_050240_add_membership_tier_discount_to_orders_table.php](../../../../Motifnesia-Server/database/migrations/2026_06_09_050240_add_membership_tier_discount_to_orders_table.php#L16) |
+
+### order_shipments
+
+Satu baris per pesanan menyimpan nama dan nomor telepon penerima, alamat pengiriman, ekspedisi, layanan, foto privat, dan opsional nomor resi serta catatan. `order_id` unik dan mengacu ke `orders`. `dispatched_at` dan `dispatched_by` mencatat waktu dan admin Gudang saat menyerahkan paket. Konfirmasi pelanggan memakai `orders.customer_confirmed_at` yang bernilai null sampai pelanggan mengonfirmasi. [Migrasi pengiriman](../../../../Motifnesia-Server/database/migrations/2026_12_05_000001_create_order_shipments_table.php)
 
 ### order_items
 
@@ -293,6 +319,7 @@ Model. [OrderItem](../../../../Motifnesia-Server/app/Models/OrderItem.php#L8)
 | `produk_id` | `unsignedInteger` | tidak | FK | `$table->unsignedInteger('produk_id')` · [2025_12_11_100002_create_order_items_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100002_create_order_items_table.php#L14) |
 | `nama_produk` | `string(255)` | tidak | — | `$table->string('nama_produk', 255)` · [2025_12_11_100002_create_order_items_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100002_create_order_items_table.php#L15) |
 | `ukuran` | `string(10)` | ya | — | `$table->string('ukuran', 10)->nullable()` · [2025_12_11_100002_create_order_items_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100002_create_order_items_table.php#L16) |
+| `jenis_lengan` | `string(8)` | tidak | — | `pendek` atau `panjang`. Default `pendek` untuk data lama. [Migrasi varian](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php) |
 | `qty` | `integer` | tidak | — | `$table->integer('qty')` · [2025_12_11_100002_create_order_items_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100002_create_order_items_table.php#L17) |
 | `harga` | `decimal(12, 2)` | tidak | — | `$table->decimal('harga', 12, 2)` · [2025_12_11_100002_create_order_items_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100002_create_order_items_table.php#L18) |
 | `subtotal` | `decimal(12, 2)` | tidak | — | `$table->decimal('subtotal', 12, 2)` · [2025_12_11_100002_create_order_items_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_100002_create_order_items_table.php#L19) |
@@ -327,6 +354,8 @@ Model. [DeliveryStatus](../../../../Motifnesia-Server/app/Models/DeliveryStatus.
 ### metode_pembayaran
 
 Model. [MetodePembayaran](../../../../Motifnesia-Server/app/Models/MetodePembayaran.php#L8)
+
+`midtrans_channel` adalah kode unik nullable. Checkout Web mengambil Mandiri Bill Payment (`echannel`) dan QRIS (`other_qris`). Metode dengan nilai kosong tersedia untuk transaksi manual dan referensi pada riwayat. [Migrasi pembayaran Midtrans](../../../../Motifnesia-Server/database/migrations/2026_12_04_000001_add_midtrans_checkout_to_orders.php)
 
 | Kolom | Blueprint | Null | Kunci | Definisi dan bukti |
 | --- | --- | --- | --- | --- |
@@ -430,6 +459,7 @@ Model. [CheckoutItem](../../../../Motifnesia-Server/app/Models/CheckoutItem.php#
 | `checkout_id` | `unsignedInteger` | tidak | FK | `$table->unsignedInteger('checkout_id')` · [2025_12_11_140001_create_checkout_items_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_140001_create_checkout_items_table.php#L13) |
 | `product_id` | `unsignedInteger` | tidak | FK | `$table->unsignedInteger('product_id')` · [2025_12_11_140001_create_checkout_items_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_140001_create_checkout_items_table.php#L14) |
 | `ukuran` | `string(10)` | tidak | — | `$table->string('ukuran', 10)` · [2025_12_11_140001_create_checkout_items_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_140001_create_checkout_items_table.php#L15) |
+| `jenis_lengan` | `string(8)` | tidak | — | `pendek` atau `panjang`. Default `pendek` untuk data lama. [Migrasi varian](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php) |
 | `qty` | `integer` | tidak | — | `$table->integer('qty')` · [2025_12_11_140001_create_checkout_items_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_140001_create_checkout_items_table.php#L16) |
 | `harga_satuan` | `decimal(12, 2)` | tidak | — | `$table->decimal('harga_satuan', 12, 2)` · [2025_12_11_140001_create_checkout_items_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_140001_create_checkout_items_table.php#L17) |
 | `subtotal` | `decimal(12, 2)` | tidak | — | `$table->decimal('subtotal', 12, 2)` · [2025_12_11_140001_create_checkout_items_table.php](../../../../Motifnesia-Server/database/migrations/2025_12_11_140001_create_checkout_items_table.php#L18) |
@@ -474,7 +504,7 @@ Model. [StockProcurement](../../../../Motifnesia-Server/app/Models/StockProcurem
 | --- | --- | --- | --- | --- |
 | `id` | `id` | tidak | PK | `$table->id()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L31) |
 | `procurement_number` | `string` | tidak | UK | `$table->string('procurement_number')->unique()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L32) |
-| `supplier_id` | `foreignId` | ya | FK | `$table->foreignId('supplier_id')->nullable()->constrained('suppliers')->nullOnDelete()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L33) |
+| `supplier_id` | `foreignId` | ya | FK | Null untuk pengadaan baru. Relasi lama menyimpan histori. [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L33) |
 | `created_by` | `foreignId` | ya | FK | `$table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L34) |
 | `confirmed_by` | `foreignId` | ya | FK | `$table->foreignId('confirmed_by')->nullable()->constrained('users')->nullOnDelete()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L35) |
 | `applied_by` | `foreignId` | ya | FK | `$table->foreignId('applied_by')->nullable()->constrained('users')->nullOnDelete()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L36) |
@@ -498,6 +528,7 @@ Model. [StockProcurementItem](../../../../Motifnesia-Server/app/Models/StockProc
 | `id` | `id` | tidak | PK | `$table->id()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L51) |
 | `stock_procurement_id` | `foreignId` | tidak | FK | `$table->foreignId('stock_procurement_id')->constrained('stock_procurements')->cascadeOnDelete()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L52) |
 | `produk_id` | `unsignedInteger` | tidak | FK | `$table->unsignedInteger('produk_id')` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L53) |
+| `jenis_lengan` | `string(8)` | tidak | — | `pendek` atau `panjang`. Default `pendek` untuk data lama. [Migrasi varian](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php) |
 | `qty_s` | `unsignedInteger` | tidak | — | `$table->unsignedInteger('qty_s')->default(0)` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L54) |
 | `qty_m` | `unsignedInteger` | tidak | — | `$table->unsignedInteger('qty_m')->default(0)` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L55) |
 | `qty_l` | `unsignedInteger` | tidak | — | `$table->unsignedInteger('qty_l')->default(0)` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L56) |
@@ -506,23 +537,26 @@ Model. [StockProcurementItem](../../../../Motifnesia-Server/app/Models/StockProc
 | `created_at` | `timestamp` | ya | — | `$table->timestamps()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L59) |
 | `updated_at` | `timestamp` | ya | — | `$table->timestamps()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L59) |
 
-Indeks/constraint tambahan. `unique(['stock_procurement_id', 'produk_id'])` [migration](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L62), `index(['produk_id'])` [migration](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L63)
+Indeks/constraint tambahan. `unique(['stock_procurement_id', 'produk_id', 'jenis_lengan'])` [Migrasi varian](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php), `index(['produk_id'])` [migration](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L63)
 
 ### warehouse_stocks
 
 Model. [WarehouseStock](../../../../Motifnesia-Server/app/Models/WarehouseStock.php#L8)
+
+Saldo fisik per `(produk_id, ukuran, jenis_lengan)` bertambah saat pengadaan diterapkan dan berkurang saat pesanan dikirim. Backfill mempertahankan saldo fisik yang tercatat. Jika hanya ada stok total, migrasi membaginya merata ke ukuran yang tercatat dan membagikan sisa mulai dari ukuran pertama. Jika ukuran tidak tercatat, migrasi memakai ukuran M. [Migrasi tahap 2](../../../../Motifnesia-Server/database/migrations/2026_12_01_000001_use_stock_balances_by_size.php)
 
 | Kolom | Blueprint | Null | Kunci | Definisi dan bukti |
 | --- | --- | --- | --- | --- |
 | `id` | `id` | tidak | PK | `$table->id()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L69) |
 | `produk_id` | `unsignedInteger` | tidak | FK | `$table->unsignedInteger('produk_id')` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L70) |
 | `ukuran` | `string(20)` | tidak | — | `$table->string('ukuran', 20)` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L71) |
+| `jenis_lengan` | `string(8)` | tidak | — | `pendek` atau `panjang`. Default `pendek` untuk data lama. [Migrasi varian](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php) |
 | `stok` | `unsignedInteger` | tidak | — | `$table->unsignedInteger('stok')->default(0)` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L72) |
 | `updated_by` | `foreignId` | ya | FK | `$table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L73) |
 | `created_at` | `timestamp` | ya | — | `$table->timestamps()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L74) |
 | `updated_at` | `timestamp` | ya | — | `$table->timestamps()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L74) |
 
-Indeks/constraint tambahan. `unique(['produk_id', 'ukuran'])` [migration](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L77), `index(['produk_id', 'stok'])` [migration](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L78)
+Indeks/constraint tambahan. `unique(['produk_id', 'ukuran', 'jenis_lengan'])` [Migrasi varian](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php), `index(['produk_id', 'stok'])` [migration](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L78)
 
 ### stock_movements
 
@@ -533,6 +567,7 @@ Model. [StockMovement](../../../../Motifnesia-Server/app/Models/StockMovement.ph
 | `id` | `id` | tidak | PK | `$table->id()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L108) |
 | `produk_id` | `unsignedInteger` | tidak | FK | `$table->unsignedInteger('produk_id')` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L109) |
 | `ukuran` | `string(20)` | tidak | — | `$table->string('ukuran', 20)` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L110) |
+| `jenis_lengan` | `string(8)` | tidak | — | `pendek` atau `panjang`. Default `pendek` untuk data lama. [Migrasi varian](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php) |
 | `movement_type` | `string(40)` | tidak | — | `$table->string('movement_type', 40)` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L111) |
 | `reference_type` | `string` | ya | — | `$table->string('reference_type')->nullable()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L112) |
 | `reference_id` | `unsignedBigInteger` | ya | — | `$table->unsignedBigInteger('reference_id')->nullable()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L113) |
@@ -558,6 +593,7 @@ Model. [StockOpname](../../../../Motifnesia-Server/app/Models/StockOpname.php#L8
 | `opname_number` | `string` | tidak | UK | `$table->string('opname_number')->unique()` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L132) |
 | `produk_id` | `unsignedInteger` | tidak | FK | `$table->unsignedInteger('produk_id')` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L133) |
 | `ukuran` | `string(20)` | tidak | — | `$table->string('ukuran', 20)` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L134) |
+| `jenis_lengan` | `string(8)` | tidak | — | `pendek` atau `panjang`. Default `pendek` untuk data lama. [Migrasi varian](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php) |
 | `system_stock_before` | `integer` | tidak | — | `$table->integer('system_stock_before')->default(0)` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L135) |
 | `warehouse_stock_before` | `integer` | tidak | — | `$table->integer('warehouse_stock_before')->default(0)` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L136) |
 | `system_stock_after` | `integer` | tidak | — | `$table->integer('system_stock_after')->default(0)` · [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L137) |
@@ -967,3 +1003,5 @@ Model berikut memakai nama tabel yang tidak ditemukan pada migration terdata. Ke
 | create | warehouse_stocks | [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L68) |
 | create | stock_movements | [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L107) |
 | create | stock_opnames | [2026_06_11_000001_create_supply_chain_tables.php](../../../../Motifnesia-Server/database/migrations/2026_06_11_000001_create_supply_chain_tables.php#L130) |
+| backfill dan table | produk, product_size_stocks, warehouse_stocks, orders | [2026_12_01_000001_use_stock_balances_by_size.php](../../../../Motifnesia-Server/database/migrations/2026_12_01_000001_use_stock_balances_by_size.php) |
+| varian dan backfill | Saldo, PO, mutasi, opname, keranjang, pesanan dan checkout | [2026_12_01_000002_add_sleeves_to_stock_variants.php](../../../../Motifnesia-Server/database/migrations/2026_12_01_000002_add_sleeves_to_stock_variants.php) |

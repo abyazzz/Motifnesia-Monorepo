@@ -2,100 +2,59 @@
 
 namespace App\Observers;
 
-use App\Models\ProductReturn;
 use App\Models\Notification;
+use App\Models\ProductReturn;
 use App\Support\WebApi\FrontendUrl;
 
 class ProductReturnObserver
 {
-    /**
-     * Handle the ProductReturn "created" event.
-     * Customer mengajukan retur → notif ke admin
-     */
-    public function created(ProductReturn $return)
+    public function created(ProductReturn $return): void
     {
-        // Notifikasi untuk admin
-        Notification::create([
-            'user_id' => null, // Untuk admin
-            'type' => 'return',
-            'title' => 'Permintaan Retur Baru #' . $return->id,
-            'message' => 'Permintaan retur dari ' . $return->user->name . ' untuk produk ' . $return->produk->nama_produk,
-            'link' => FrontendUrl::to('admin.returns.index'),
-            'priority' => 'urgent',
-            'is_read' => false,
-        ]);
+        $this->notify($return, 'admin.returns.index', null, 'Pengajuan baru menunggu tinjauan Kasir.');
+        $this->notify($return, 'customer.returns.index', $return->user_id, 'Pengajuan retur diterima dan menunggu tinjauan Kasir.');
+    }
 
-        // Notifikasi untuk customer
+    public function updated(ProductReturn $return): void
+    {
+        if (! $return->wasChanged('return_stage')) {
+            return;
+        }
+
+        $message = match ($return->return_stage) {
+            ProductReturn::CHOICE => 'Varian asli tidak tersedia. Pilih produk lain dengan harga sama atau pengembalian dana.',
+            ProductReturn::APPROVED => 'Retur disetujui. Kirim barang kembali dan unggah foto paket.',
+            ProductReturn::INSPECTION => 'Bukti pengiriman diterima. Gudang akan memeriksa paket saat tiba.',
+            ProductReturn::SHIPPING => 'Pemeriksaan selesai. Gudang menyiapkan pengiriman produk pengganti.',
+            ProductReturn::REFUND => 'Pemeriksaan selesai. Finance akan mencatat pengembalian dana.',
+            ProductReturn::EXCHANGED => 'Produk pengganti telah dikirim. Detail pengiriman tersedia di Retur Saya.',
+            ProductReturn::REFUNDED => 'Pengembalian dana tercatat. Bukti transfer tersedia di Retur Saya.',
+            default => $return->stageLabel(),
+        };
+        $this->notify($return, 'customer.returns.index', $return->user_id, $message);
+
+        if ($return->return_stage === ProductReturn::INSPECTION) {
+            $this->notify($return, 'admin.return-inspections.index', null, 'Bukti paket tersedia untuk pemeriksaan Gudang.');
+        } elseif ($return->return_stage === ProductReturn::REFUND) {
+            $this->notify($return, 'admin.refunds.index', null, 'Pemeriksaan retur selesai. Pengembalian dana menunggu Finance.');
+        }
+    }
+
+    private function notify(ProductReturn $return, string $route, ?int $recipient, string $message): void
+    {
         Notification::create([
-            'user_id' => $return->user_id,
+            'user_id' => $recipient,
             'type' => 'return',
-            'title' => 'Permintaan Retur Dikirim',
-            'message' => 'Permintaan retur Anda untuk produk ' . $return->produk->nama_produk . ' sedang diproses. Status: Pending',
-            'link' => FrontendUrl::to('customer.returns.index'),
+            'title' => 'Retur #'.$return->id,
+            'message' => $message,
+            'link' => FrontendUrl::to($route),
             'priority' => 'normal',
             'is_read' => false,
             'data' => [
                 'return_id' => $return->id,
                 'order_item_id' => $return->order_item_id,
-                'produk_nama' => $return->produk->nama_produk,
-                'produk_gambar' => $return->produk->gambar,
-                'status' => 'Pending',
-                'reason' => $return->reason,
+                'status' => $return->status,
+                'return_stage' => $return->return_stage,
             ],
         ]);
-    }
-
-    /**
-     * Handle the ProductReturn "updated" event.
-     * Admin update status → notif ke customer
-     */
-    public function updated(ProductReturn $return)
-    {
-        // Hanya kirim notif jika status berubah
-        if ($return->isDirty('status')) {
-            $statusMessages = [
-                'Pending' => 'Permintaan retur Anda sedang ditinjau.',
-                'Disetujui' => 'Permintaan retur Anda telah disetujui! Silakan tunggu proses selanjutnya.',
-                'Ditolak' => 'Permintaan retur Anda ditolak. Alasan: ' . ($return->admin_note ?? 'Tidak memenuhi syarat'),
-                'Diproses' => 'Retur Anda sedang diproses. Refund akan segera ditransfer.',
-                'Selesai' => 'Proses retur selesai! Refund Rp ' . number_format($return->refund_amount, 0, ',', '.') . ' telah ditransfer.',
-            ];
-
-            $priority = match($return->status) {
-                'Disetujui' => 'important',
-                'Ditolak' => 'urgent',
-                'Selesai' => 'important',
-                default => 'normal',
-            };
-
-            // Notifikasi untuk customer
-            Notification::create([
-                'user_id' => $return->user_id,
-                'type' => 'return',
-                'title' => 'Update Status Retur #' . $return->id,
-                'message' => $statusMessages[$return->status] ?? 'Status retur Anda: ' . $return->status,
-                'link' => FrontendUrl::to('customer.returns.index'),
-                'priority' => $priority,
-                'is_read' => false,
-                'data' => [
-                    'return_id' => $return->id,
-                    'order_item_id' => $return->order_item_id,
-                    'produk_nama' => $return->produk->nama_produk,
-                    'produk_gambar' => $return->produk->gambar,
-                    'status' => $return->status,
-                    'reason' => $return->reason,
-                    'admin_note' => $return->admin_note,
-                    'refund_amount' => $return->refund_amount,
-                ],
-            ]);
-        }
-    }
-
-    /**
-     * Handle the ProductReturn "deleted" event.
-     */
-    public function deleted(ProductReturn $return)
-    {
-        // Optional: Notifikasi jika retur dihapus oleh admin
     }
 }

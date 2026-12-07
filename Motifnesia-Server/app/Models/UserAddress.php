@@ -26,6 +26,24 @@ class UserAddress extends Model
         'is_primary' => 'boolean',
     ];
 
+    public function shippingLabel(): string
+    {
+        return implode(', ', array_filter([
+            $this->recipient_name,
+            $this->phone_number,
+            $this->destinationAddress(),
+        ]));
+    }
+
+    public function destinationAddress(): string
+    {
+        return implode(', ', array_filter([
+            $this->address_line,
+            trim($this->city.', '.$this->province.' '.$this->postal_code),
+            $this->notes,
+        ]));
+    }
+
     // Relasi ke User
     public function user()
     {

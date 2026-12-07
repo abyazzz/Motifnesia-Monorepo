@@ -14,9 +14,6 @@ return [
     // Order Number Prefix
     'order_number_prefix' => env('ORDER_NUMBER_PREFIX', 'ORD'),
     
-    // Payment deadline (dalam jam)
-    'payment_deadline_hours' => 24,
-    
     // Delivery Status IDs
     'delivery_status' => [
         'pending'       => 1,

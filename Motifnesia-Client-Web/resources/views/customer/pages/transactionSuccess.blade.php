@@ -82,6 +82,46 @@
                 </div>
             </div>
 
+            <section class="glass-card p-6 text-left text-white" aria-labelledby="shipment-progress">
+                <h2 id="shipment-progress" class="mb-4 text-lg font-bold">Progres Pengiriman</h2>
+                @if ($order->statusHistory && $order->statusHistory->isNotEmpty())
+                    <ol class="space-y-3 border-l border-amber-500/40 pl-4 text-sm">
+                        @foreach ($order->statusHistory as $entry)
+                            <li class="flex flex-wrap items-baseline justify-between gap-1">
+                                <span class="font-semibold">{{ $entry->deliveryStatus?->nama_status }}</span>
+                                <time datetime="{{ $entry->changed_at->toAtomString() }}" class="text-xs text-slate-300">
+                                    {{ $entry->changed_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB
+                                </time>
+                            </li>
+                        @endforeach
+                    </ol>
+                @endif
+                <div class="mt-4 border-t border-white/15 pt-4 text-sm">
+                    <p class="font-semibold">Konfirmasi Pelanggan</p>
+                    <p class="mt-1 {{ $order->customer_confirmed_at ? 'text-emerald-300' : 'text-slate-300' }}">
+                        {{ $order->customer_confirmed_at ? 'Sudah dikonfirmasi' : 'Belum dikonfirmasi' }}
+                    </p>
+                    @if ($canConfirmReceipt ?? false)
+                        <form method="POST" action="{{ route('customer.orders.confirmArrived', $order->id) }}" class="mt-4">
+                            @csrf
+                            <button type="submit" class="rounded-full bg-amber-400 px-4 py-2 font-bold text-slate-950 hover:bg-amber-300">
+                                Konfirmasi Diterima
+                            </button>
+                        </form>
+                    @endif
+                </div>
+            </section>
+
+            @if ($order->shipment)
+                <section class="glass-card p-6 text-left text-white" aria-labelledby="shipment-proof">
+                    <h2 id="shipment-proof" class="mb-4 text-lg font-bold">Bukti Pengiriman</h2>
+                    @include('components.shipment-details', [
+                        'shipment' => $order->shipment,
+                        'photoUrl' => route('customer.orders.shipment.photo', $order->id),
+                    ])
+                </section>
+            @endif
+
             <div class="success-step-wrapper" style="margin-top:12px;">
                 <a href="{{ route('customer.home') }}" class="btn-magnetic"
                    style="display:inline-block;padding:13px 48px;background:linear-gradient(135deg,#c9a84c,#a8832d);color:#111;font-size:.95rem;font-weight:700;border-radius:999px;text-decoration:none;letter-spacing:.04em;transition:all .25s;"

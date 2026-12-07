@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:motifnesia_mobile/app/routes/app_route.dart';
+import 'package:motifnesia_mobile/views/admin/pages/admin_workflow_page.dart';
 import 'package:motifnesia_mobile/views/admin/pages/chat_page.dart';
 import 'package:motifnesia_mobile/views/admin/pages/content/slides_page.dart';
 import 'package:motifnesia_mobile/views/admin/pages/customers_page.dart';
@@ -10,6 +11,7 @@ import 'package:motifnesia_mobile/views/admin/pages/members/members_page.dart';
 import 'package:motifnesia_mobile/views/admin/pages/members/rewards_page.dart';
 import 'package:motifnesia_mobile/views/admin/pages/notifications_page.dart';
 import 'package:motifnesia_mobile/views/admin/pages/orders/order_status_page.dart';
+import 'package:motifnesia_mobile/views/admin/pages/orders/packing_page.dart';
 import 'package:motifnesia_mobile/views/admin/pages/products/create_product_page.dart';
 import 'package:motifnesia_mobile/views/admin/pages/products/product_management_page.dart';
 import 'package:motifnesia_mobile/views/admin/pages/returns_page.dart';
@@ -22,15 +24,16 @@ import 'package:motifnesia_mobile/views/admin/pages/stock_procurements/stock_pro
 import 'package:motifnesia_mobile/views/admin/pages/suppliers/suppliers_page.dart';
 import 'package:motifnesia_mobile/views/admin/pages/warehouse/stock_opname_page.dart';
 import 'package:motifnesia_mobile/views/admin/pages/warehouse/warehouse_page.dart';
+import 'package:motifnesia_mobile/views/admin/pages/warehouse/warehouse_reports_page.dart';
 
 const adminRoutes = [
   AppRoute(
     '/admin/product-management',
-    'Manajemen Produk',
+    'Produk',
     Icons.inventory_2_outlined,
     ProductManagementPage.new,
     role: 'admin',
-    ability: 'is-kasir',
+    ability: 'is-gudang',
   ),
   AppRoute(
     '/admin/products/create',
@@ -38,27 +41,28 @@ const adminRoutes = [
     Icons.add_box_outlined,
     CreateProductPage.new,
     role: 'admin',
-    ability: 'is-owner',
+    ability: 'is-gudang',
     showInDrawer: false,
   ),
   AppRoute(
     '/admin/order-status',
-    'Status Pengiriman',
+    'Pesanan',
     Icons.local_shipping_outlined,
     OrderStatusPage.new,
     role: 'admin',
+    ability: 'is-kasir',
   ),
   AppRoute(
     '/admin/customers',
-    'Daftar Pelanggan',
+    'Pelanggan',
     Icons.groups_outlined,
     CustomersPage.new,
     role: 'admin',
-    ability: 'is-owner',
+    ability: 'is-kasir',
   ),
   AppRoute(
     '/admin/returns',
-    'Kelola Retur',
+    'Retur',
     Icons.assignment_return_outlined,
     AdminReturnsPage.new,
     role: 'admin',
@@ -82,7 +86,7 @@ const adminRoutes = [
   ),
   AppRoute(
     '/admin/live-chat',
-    'Live Chat Support',
+    'Live Chat',
     Icons.forum_outlined,
     AdminChatPage.new,
     role: 'admin',
@@ -90,18 +94,18 @@ const adminRoutes = [
   ),
   AppRoute(
     '/admin/notifications',
-    'Notifikasi Sistem',
+    'Notifikasi',
     Icons.notifications_outlined,
     AdminNotificationsPage.new,
     role: 'admin',
   ),
   AppRoute(
     '/admin/konten',
-    'Kelola Konten',
+    'Promosi',
     Icons.view_carousel_outlined,
     SlidesPage.new,
     role: 'admin',
-    ability: 'is-owner',
+    ability: 'is-kasir',
   ),
   AppRoute(
     '/admin/sales-report',
@@ -113,11 +117,11 @@ const adminRoutes = [
   ),
   AppRoute(
     '/admin/memberships',
-    'Daftar Member',
+    'Membership',
     Icons.workspace_premium_outlined,
     MembersPage.new,
     role: 'admin',
-    ability: 'is-owner',
+    ability: 'is-kasir',
   ),
   AppRoute(
     '/admin/membership-rewards',
@@ -125,7 +129,8 @@ const adminRoutes = [
     Icons.redeem_outlined,
     RewardsPage.new,
     role: 'admin',
-    ability: 'is-owner',
+    ability: 'is-kasir',
+    showInDrawer: false,
   ),
   AppRoute(
     '/admin/membership-rewards/create',
@@ -133,7 +138,7 @@ const adminRoutes = [
     Icons.add_box_outlined,
     CreateRewardPage.new,
     role: 'admin',
-    ability: 'is-owner',
+    ability: 'is-kasir',
     showInDrawer: false,
   ),
   AppRoute(
@@ -142,7 +147,7 @@ const adminRoutes = [
     Icons.edit_outlined,
     EditRewardPage.new,
     role: 'admin',
-    ability: 'is-owner',
+    ability: 'is-kasir',
   ),
   AppRoute(
     '/admin/membership-broadcast',
@@ -150,7 +155,8 @@ const adminRoutes = [
     Icons.campaign_outlined,
     MemberBroadcastPage.new,
     role: 'admin',
-    ability: 'is-owner',
+    ability: 'is-kasir',
+    showInDrawer: false,
   ),
   AppRoute(
     '/admin/suppliers',
@@ -158,11 +164,11 @@ const adminRoutes = [
     Icons.business_outlined,
     SuppliersPage.new,
     role: 'admin',
-    ability: 'is-owner',
+    ability: 'is-gudang',
   ),
   AppRoute(
     '/admin/stock-procurements',
-    'Pengadaan Stok',
+    'Pengadaan',
     Icons.receipt_long_outlined,
     StockProcurementsPage.new,
     role: 'admin',
@@ -187,7 +193,7 @@ const adminRoutes = [
   ),
   AppRoute(
     '/admin/warehouse',
-    'Gudang',
+    'Persediaan',
     Icons.warehouse_outlined,
     WarehousePage.new,
     role: 'admin',
@@ -198,6 +204,47 @@ const adminRoutes = [
     'Stock Opname',
     Icons.fact_check_outlined,
     StockOpnamePage.new,
+    role: 'admin',
+    ability: 'is-gudang',
+    showInDrawer: false,
+  ),
+  AppRoute(
+    '/admin/payments',
+    'Pembayaran',
+    Icons.payments_outlined,
+    OrderStatusPage.new,
+    role: 'admin',
+    ability: 'is-finance',
+  ),
+  AppRoute(
+    '/admin/refunds',
+    'Pengembalian Dana',
+    Icons.currency_exchange,
+    AdminWorkflowPage.new,
+    role: 'admin',
+    ability: 'is-finance',
+  ),
+  AppRoute(
+    '/admin/packing',
+    'Pengemasan Pesanan',
+    Icons.inventory_outlined,
+    PackingPage.new,
+    role: 'admin',
+    ability: 'is-gudang',
+  ),
+  AppRoute(
+    '/admin/return-inspections',
+    'Pemeriksaan Retur',
+    Icons.fact_check_outlined,
+    AdminWorkflowPage.new,
+    role: 'admin',
+    ability: 'is-gudang',
+  ),
+  AppRoute(
+    '/admin/warehouse-reports',
+    'Laporan Gudang',
+    Icons.assessment_outlined,
+    WarehouseReportsPage.new,
     role: 'admin',
     ability: 'is-gudang',
   ),

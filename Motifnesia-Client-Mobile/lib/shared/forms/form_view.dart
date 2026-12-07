@@ -36,6 +36,8 @@ class FormView extends StatefulWidget {
     required this.onSubmit,
     this.embedded = false,
     this.summary,
+    this.extraFields,
+    this.footer,
   });
   final String? title;
   final String label;
@@ -43,6 +45,8 @@ class FormView extends StatefulWidget {
   final FormSubmit onSubmit;
   final bool embedded;
   final Widget Function(Json)? summary;
+  final Widget Function(bool enabled)? extraFields;
+  final Widget Function(bool enabled)? footer;
 
   @override
   State<FormView> createState() => _FormViewState();
@@ -192,6 +196,7 @@ class _FormViewState extends State<FormView> {
         if (widget.title != null) PageHeading(widget.title!),
         for (final field in widget.fields) input(field),
         if (widget.summary != null) widget.summary!(values),
+        if (widget.extraFields != null) widget.extraFields!(!sending),
         if (error != null)
           Text(
             error!,
@@ -206,6 +211,7 @@ class _FormViewState extends State<FormView> {
                 )
               : Text(widget.label),
         ),
+        if (widget.footer != null) widget.footer!(!sending),
       ]),
     );
     if (widget.embedded) return Block(child: form);

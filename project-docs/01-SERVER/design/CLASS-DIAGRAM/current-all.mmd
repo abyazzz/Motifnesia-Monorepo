@@ -1,0 +1,856 @@
+classDiagram
+    direction TB
+    class App_Console_Commands_ReleaseExpiredOrdersStock["ReleaseExpiredOrdersStock"] {
+        +handle()
+    }
+    class Illuminate_Console_Command["Command"] {
+    }
+    class App_Models_Order["Order"] {
+        +user()
+        +metodePengiriman()
+        +metodePembayaran()
+        +deliveryStatus()
+        +orderItems()
+        +membershipRedemption()
+    }
+    class App_Models_OrderStatusHistory["OrderStatusHistory"] {
+        +order()
+        +deliveryStatus()
+    }
+    class App_Models_ProductSizeStock["ProductSizeStock"] {
+        +produk()
+    }
+    class App_Models_Produk["Produk"] {
+        +reviews()
+        +sizeStocks()
+        +warehouseStocks()
+        +stockMovements()
+        +activeSizeStocks()
+        +stockForSize(size)
+        +getImageUrlAttribute()
+    }
+    class App_Models_UserRewardRedemption["UserRewardRedemption"] {
+        +user()
+        +reward()
+    }
+    class App_Models_Notification["Notification"] {
+        +user()
+        +getIconAttribute()
+        +getPriorityColorAttribute()
+        +getTimeAgoAttribute()
+    }
+    class App_Support_WebApi_FrontendUrl["FrontendUrl"] {
+        +path(routeName, parameters)
+        +to(routeName, parameters)
+    }
+    class App_Http_Controllers_Admin_AdminProductController["AdminProductController"] {
+        +index()
+        +createOrStore(request, productService)
+        +manage()
+        +update(request, id, productService)
+        +destroy(id, productService)
+        -notifyMembersAboutProduct(produk, context)
+    }
+    class App_Http_Controllers_Admin_ChatController["App.Http.Controllers.Admin.ChatController"] {
+        +middleware()
+        +index(request)
+        +sendMessage(request)
+        +getNewMessages(request, chatId)
+        +getChatList()
+    }
+    class App_Http_Controllers_Admin_CustomerController["CustomerController"] {
+        +index()
+        +destroy(id)
+    }
+    class App_Http_Controllers_Admin_MembershipController["App.Http.Controllers.Admin.MembershipController"] {
+        +middleware()
+        +index()
+        +updateMemberStatus(request, id)
+        +adjustPoints(request, id)
+        +rewards()
+        +createReward()
+        +storeReward(request)
+        +editReward(id)
+        +updateReward(request, id)
+        +destroyReward(id)
+        +broadcastForm()
+        +broadcast(request, notifier)
+        -validatedRewardData(request)
+    }
+    class App_Http_Controllers_Admin_NotificationController["App.Http.Controllers.Admin.NotificationController"] {
+        +index(request)
+        +toggleRead(id)
+        +markAllRead()
+        +destroy(id)
+        +clearRead()
+        +create(type, title, message, link, priority)
+    }
+    class App_Http_Controllers_Admin_OrderStatusController["OrderStatusController"] {
+        +index()
+        +updateStatus(request, id)
+        +updatePaymentStatus(request, id, orderService)
+    }
+    class App_Http_Controllers_Admin_ProductReviewController["ProductReviewController"] {
+        +index(request)
+        +show(id)
+        +moderate(request, id)
+        -updateProductRating(productId)
+    }
+    class App_Http_Controllers_Admin_ReportController["ReportController"] {
+        +index(request)
+        -getStartDate(period, endDate)
+        -fillMissingDates(sales, startDate, endDate)
+        +export(request)
+    }
+    class App_Http_Controllers_Admin_ReturnController["App.Http.Controllers.Admin.ReturnController"] {
+        +middleware()
+        +index(request)
+        +updateStatus(request, id)
+        +destroy(id)
+    }
+    class App_Http_Controllers_Admin_ReviewController["App.Http.Controllers.Admin.ReviewController"] {
+        +index()
+    }
+    class App_Http_Controllers_Admin_StaticContentController["StaticContentController"] {
+        +middleware()
+        +index()
+        +updateAbout(request)
+        +updateIcon(request)
+        +updateSlideshow(request)
+        +storeSlide(request)
+        +updateSlide(request, id)
+        +deleteSlide(request, id)
+    }
+    class App_Http_Controllers_Controller["Controller"] {
+        #page(view, data)
+    }
+    class App_Support_AssetUrl["AssetUrl"] {
+        +product(path)
+        +profile(path, name)
+        +publicAsset(path, fallback, barePrefix)
+    }
+    class App_Models_User["App.Models.User"] {
+        #casts()
+        +orders()
+        +addresses()
+        +primaryAddress()
+        +pointTransactions()
+        +rewardRedemptions()
+        +supplierProfile()
+        +isMemberActive()
+        +addRewardPoints(points, description, orderId)
+        +redeemReward(reward)
+        -generateMembershipVoucherCode(userId)
+        +updateSpendingAndTier()
+        +calculateMembershipTier()
+        +getTierDiscount()
+        +getTierPointsMultiplier()
+        +getMembershipTierInfoAttribute()
+        +getProfilePicUrlAttribute()
+    }
+    class App_Models_Chat["Chat"] {
+        +user()
+        +admin()
+        +messages()
+        +lastMessage()
+        +unreadCount(userId)
+    }
+    class App_Models_ChatMessage["ChatMessage"] {
+        +chat()
+        +sender()
+    }
+    class App_Services_AuditLogService["AuditLogService"] {
+        +log(action, model, modelId, details)
+    }
+    class App_Models_PointTransaction["PointTransaction"] {
+        +user()
+        +order()
+    }
+    class App_Http_Controllers_Admin_StockOpnameController["StockOpnameController"] {
+        +index(stockInventoryService)
+        +adjust(request, stockInventoryService)
+    }
+    class App_Http_Controllers_Admin_StockProcurementController["StockProcurementController"] {
+        +index(request)
+        +create()
+        +store(request)
+        +show(stockProcurement)
+        +confirmArrived(stockProcurement)
+        +applyStock(stockProcurement, stockInventoryService)
+        -normalizeItems(rawItems)
+        -generateProcurementNumber()
+    }
+    class App_Http_Controllers_Admin_SupplierController["SupplierController"] {
+        +index()
+        +store(request)
+        +update(request, supplier)
+        +destroy(supplier)
+        -validatedSupplier(request, supplier)
+        -syncSupplierUser(supplier, data, password)
+        -uniqueUsername(name)
+    }
+    class App_Http_Controllers_Admin_WarehouseController["WarehouseController"] {
+        +index(stockInventoryService)
+    }
+    class App_Models_StockOpname["StockOpname"] {
+        +produk()
+        +adjustedBy()
+    }
+    class App_Services_StockInventoryService["StockInventoryService"] {
+        +applyProcurement(procurement)
+        +adjustSystemToWarehouse(productId, size, note)
+        +increaseWarehouseAndSystemStock(productId, size, qty, referenceType, referenceId, note)
+        +syncProductTotalStock(productId)
+        +stockMatrix()
+        -generateOpnameNumber()
+    }
+    class App_Models_StockProcurement["StockProcurement"] {
+        +statusLabels()
+        +supplier()
+        +items()
+        +creator()
+        +confirmer()
+        +applier()
+        +getStatusLabelAttribute()
+        +getTotalQtyAttribute()
+    }
+    class App_Models_Supplier["Supplier"] {
+        +user()
+        +procurements()
+    }
+    class App_Models_StockMovement["StockMovement"] {
+        +produk()
+        +user()
+    }
+    class App_Http_Controllers_Api_ApiProductController["ApiProductController"] {
+        +index(request)
+        +show(id)
+        +store(request)
+        +update(request, id)
+        +destroy(id)
+        +categories()
+        +search(request)
+    }
+    class App_Http_Controllers_Api_ApiProductFavoriteController["ApiProductFavoriteController"] {
+        +index(request)
+        +store(request)
+        +destroy(request, favoriteId)
+        +check(request)
+        +addToCart(request, favoriteId)
+        +count(request)
+    }
+    class App_Http_Controllers_Api_ApiShoppingCardController["ApiShoppingCardController"] {
+        +index(request)
+        +store(request)
+        +update(request, cartId)
+        +destroy(request, cartId)
+        +clear(request)
+        +count(request)
+    }
+    class App_Http_Controllers_Api_ApiUserAddressController["ApiUserAddressController"] {
+        +index(request)
+        +store(request)
+        +show(request, id)
+        +update(request, id)
+        +setPrimary(request, id)
+        +destroy(request, id)
+        +getPrimary(request)
+    }
+    class App_Http_Controllers_Api_ApiUserController["ApiUserController"] {
+        +register(request)
+        +login(request)
+        +profile(request)
+        +updateProfile(request)
+        +logout(request)
+        +index(request)
+        +show(request, id)
+        +destroy(request, id)
+    }
+    class App_Http_Controllers_Api_WebAuthController["WebAuthController"] {
+        +login(request, credentials)
+        +viewer()
+        +logout(request)
+    }
+    class App_Models_ProductFavorite["ProductFavorite"] {
+        +user()
+        +produk()
+    }
+    class App_Models_ShoppingCard["ShoppingCard"] {
+        +user()
+        +produk()
+    }
+    class App_Models_UserAddress["UserAddress"] {
+        +user()
+    }
+    class App_Support_WebApi_Viewer["Viewer"] {
+        +data(user)
+        +home(user)
+    }
+    class App_Http_Controllers_Auth_UserController["UserController"] {
+        +doRegister(request)
+        +doForgot(request)
+    }
+    class App_Http_Controllers_ProofController["ProofController"] {
+        +payment(order, media)
+        +customerReturn(return, kind, media)
+        +adminReturn(return, kind, media)
+        -returnProof(return, kind, media)
+    }
+    class App_Support_WebApi_Page["Page"] {
+        +response(view, data)
+        -encode(value)
+        -fields(model)
+    }
+    class App_Http_Controllers_Customer_ChatController["App.Http.Controllers.Customer.ChatController"] {
+        +index()
+        +getOrCreateChat(request)
+        +sendMessage(request)
+        +askProduct(request, productId)
+        +getNewMessages(request, chatId)
+        +closeChat(chatId)
+    }
+    class App_Http_Controllers_Customer_CustomerProductController["CustomerProductController"] {
+        +index(request)
+        +show(id)
+        +liveSearch()
+        -cleanFilterValue(value)
+        -whereNormalizedEquals(query, columns, value)
+        -parsePriceRange(value)
+        -filterOptions()
+        -collectFilterOptions(columns, preferred)
+    }
+    class App_Http_Controllers_Customer_FavoriteController["FavoriteController"] {
+        +index()
+    }
+    class App_Http_Controllers_Customer_MembershipController["App.Http.Controllers.Customer.MembershipController"] {
+        +index()
+        +register(request)
+        +redeem(rewardId, notifier)
+        +history()
+        +myVouchers()
+    }
+    class App_Http_Controllers_Customer_NotificationController["App.Http.Controllers.Customer.NotificationController"] {
+        +index()
+        +markAsRead(id)
+        +markAllAsRead()
+    }
+    class App_Http_Controllers_Customer_ProductFavoriteController["ProductFavoriteController"] {
+        +index()
+        +store(request)
+        +destroy(id)
+        +addToCart(favoriteId)
+    }
+    class App_Http_Controllers_Customer_ReviewController["App.Http.Controllers.Customer.ReviewController"] {
+        +index(productId)
+        +store(request)
+        +update(request, id)
+        +destroy(id)
+    }
+    class App_Http_Controllers_Customer_UserAddressController["UserAddressController"] {
+        +store(request)
+        +update(request, id)
+        +setPrimary(id)
+        +destroy(id)
+    }
+    class App_Http_Controllers_Customer_UserProfileController["UserProfileController"] {
+        +index()
+        +edit()
+        +update(request)
+    }
+    class App_Models_KontenSlideShow["KontenSlideShow"] {
+    }
+    class App_Services_ProductService["ProductService"] {
+        +uploadProductImage(file)
+        +deleteProductImage(imagePath)
+        +calculateDiscountedPrice(originalPrice, discountPercent)
+        +prepareProductData(data, imagePath)
+        +normalizeGenderCategory(category)
+        +normalizeSizeStocks(data)
+        +syncSizeStocks(produk, stocks)
+        +stockForSize(produk, size)
+        +formatProductWithRating(product)
+    }
+    class App_Models_MembershipReward["MembershipReward"] {
+        +redemptions()
+        +scopeActive(query)
+        +getDiscountLabelAttribute()
+    }
+    class App_Http_Controllers_Customer_CheckOutController["CheckOutController"] {
+        +index()
+        +store(request)
+        -formatAddress(user)
+        -formatUserAddress(address)
+        -validateCartItemsStock(cartItems)
+        -availableMemberVouchers(userId)
+        -resolveMemberVoucher(userId, voucherCode)
+        -calculateVoucherDiscount(voucher, subtotalProduk, totalOngkir)
+    }
+    class App_Http_Controllers_Customer_OrderReviewController["OrderReviewController"] {
+        +store(request)
+        +show(orderItemId)
+        -updateProductRating(productId)
+    }
+    class App_Http_Controllers_Customer_PaymentController["PaymentController"] {
+        +index()
+        +store(request, orderService, media)
+        +success(orderId)
+    }
+    class App_Http_Controllers_Customer_PurchaseHistoryController["PurchaseHistoryController"] {
+        +getHistoryData()
+        +confirmArrived(order)
+    }
+    class App_Http_Controllers_Customer_ReturnController["App.Http.Controllers.Customer.ReturnController"] {
+        +create(orderItemId)
+        +store(request, media)
+        +index()
+        +cancel(id)
+        +submitCourierProof(request, media, id)
+    }
+    class App_Http_Controllers_Customer_ShoppingCardController["ShoppingCardController"] {
+        +index()
+        +add(request)
+        +update(request)
+        +delete(id)
+        +checkout(request)
+    }
+    class App_Http_Controllers_Customer_TransactionController["TransactionController"] {
+        +index()
+        +showPaymentConfirmation()
+    }
+    class App_Models_MetodePengiriman["MetodePengiriman"] {
+    }
+    class App_Models_MetodePembayaran["MetodePembayaran"] {
+    }
+    class App_Models_OrderItem["OrderItem"] {
+        +order()
+        +produk()
+        +review()
+        +productReturns()
+    }
+    class App_Models_OrderReview["OrderReview"] {
+        +user()
+        +orderItem()
+        +order()
+        +produk()
+        +moderator()
+        +scopeApproved(query)
+    }
+    class App_Http_Controllers_Supplier_ProcurementController["ProcurementController"] {
+        +index()
+        +show(procurement)
+        +updateStatus(request, procurement)
+        -currentSupplier()
+    }
+    class App_Http_Middleware_AdminMiddleware["AdminMiddleware"] {
+        +handle(request, next)
+    }
+    class App_Http_Middleware_WebApi["WebApi"] {
+        +handle(request, next)
+        -authorizeAndRun(request, next)
+        -run(request, next, state, persist)
+        -localPath(url, request)
+    }
+    class App_Http_Requests_AddToCartRequest["AddToCartRequest"] {
+        +authorize()
+        +rules()
+        +attributes()
+        +messages()
+    }
+    class App_Http_Requests_CheckoutRequest["CheckoutRequest"] {
+        +authorize()
+        +rules()
+        +attributes()
+        +messages()
+    }
+    class App_Http_Requests_StoreProductRequest["StoreProductRequest"] {
+        +authorize()
+        +rules()
+        +attributes()
+        +messages()
+    }
+    class App_Http_Requests_UpdateProductRequest["UpdateProductRequest"] {
+        +authorize()
+        +rules()
+        +attributes()
+        +messages()
+    }
+    class Illuminate_Foundation_Http_FormRequest["FormRequest"] {
+    }
+    class App_Models_AuditLog["AuditLog"] {
+        +user()
+        +auditable()
+    }
+    class App_Models_KontenAboutUs["KontenAboutUs"] {
+    }
+    class App_Models_KontenIcon["KontenIcon"] {
+    }
+    class App_Models_Review["Review"] {
+        +user()
+    }
+    class Illuminate_Database_Eloquent_Model["Model"] {
+    }
+    class App_Models_WarehouseStock["WarehouseStock"] {
+        +produk()
+        +updater()
+    }
+    class Illuminate_Foundation_Auth_User["Illuminate.Foundation.Auth.User"] {
+    }
+    class App_Models_Checkout["Checkout"] {
+        +user()
+        +items()
+        +status()
+        +reviews()
+    }
+    class App_Models_CheckoutItem["CheckoutItem"] {
+        +checkout()
+        +produk()
+        +review()
+    }
+    class App_Models_DeliveryStatus["DeliveryStatus"] {
+        +checkouts()
+    }
+    class App_Models_ProductReturn["ProductReturn"] {
+        +user()
+        +order()
+        +orderItem()
+        +produk()
+        +getStatusColorAttribute()
+        +getTimeAgoAttribute()
+        +canReturnOrder(orderId)
+        +returnDeadlineForOrder(orderId)
+        +hasReturnRequest(orderItemId)
+    }
+    class App_Models_StatusTransaksi["StatusTransaksi"] {
+        +checkouts()
+    }
+    class App_Models_ProductOrder["ProductOrder"] {
+        +user()
+        +metodePengiriman()
+        +metodePembayaran()
+        +details()
+    }
+    class App_Models_ProductOrderDetail["ProductOrderDetail"] {
+        +order()
+        +produk()
+    }
+    class App_Models_ProductOrderItem["ProductOrderItem"] {
+    }
+    class App_Models_StockProcurementItem["StockProcurementItem"] {
+        +procurement()
+        +produk()
+        +sizeQuantities()
+    }
+    class App_Observers_OrderObserver["OrderObserver"] {
+        +created(order)
+        +updated(order)
+    }
+    class App_Observers_ProductObserver["ProductObserver"] {
+        +updated(produk)
+    }
+    class App_Observers_ProductReturnObserver["ProductReturnObserver"] {
+        +created(return)
+        +updated(return)
+        +deleted(return)
+    }
+    class App_Observers_ReviewObserver["ReviewObserver"] {
+        +created(review)
+    }
+    class App_Providers_AppServiceProvider["AppServiceProvider"] {
+        +register()
+        +boot()
+    }
+    class Illuminate_Support_ServiceProvider["ServiceProvider"] {
+    }
+    class App_Services_MemberNotificationService["MemberNotificationService"] {
+        +sendVoucherNotice(member, title, message, link, data, createInternal)
+        -sendLiveChatNotice(member, title, message)
+        -buildEmailBody(member, title, message, link, data)
+        -sendEmailNotice(member, title, body)
+    }
+    class App_Services_OrderService["OrderService"] {
+        +createOrder(checkoutData, paymentNumber, paymentProof)
+        -lockCheckoutItems(products)
+        -createOrderItems(order, products)
+        -createStatusHistory(orderId, statusId)
+        -reduceProductStock(products)
+        +grantMembershipRewardPoints(order)
+        -markMembershipVoucherUsed(order, voucher)
+        -clearCart(products)
+        -generateOrderNumber()
+        +calculateTotals(products, shippingCost)
+    }
+    class App_Services_ProofMedia["ProofMedia"] {
+        +store(file, kind)
+        +response(path, kind)
+    }
+    class App_Services_WebCredentials["WebCredentials"] {
+        +find(username, password)
+    }
+    App_Console_Commands_ReleaseExpiredOrdersStock --|> Illuminate_Console_Command : extends
+    App_Console_Commands_ReleaseExpiredOrdersStock ..> App_Models_Order : dependensi
+    App_Console_Commands_ReleaseExpiredOrdersStock ..> App_Models_OrderStatusHistory : dependensi
+    App_Console_Commands_ReleaseExpiredOrdersStock ..> App_Models_ProductSizeStock : dependensi
+    App_Console_Commands_ReleaseExpiredOrdersStock ..> App_Models_Produk : dependensi
+    App_Console_Commands_ReleaseExpiredOrdersStock ..> App_Models_UserRewardRedemption : dependensi
+    App_Console_Commands_ReleaseExpiredOrdersStock ..> App_Models_Notification : dependensi
+    App_Console_Commands_ReleaseExpiredOrdersStock ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Http_Controllers_Admin_AdminProductController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_AdminProductController ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Http_Controllers_Admin_AdminProductController ..> App_Models_Produk : dependensi
+    App_Http_Controllers_Admin_AdminProductController ..> App_Support_AssetUrl : dependensi
+    App_Http_Controllers_Admin_AdminProductController ..> App_Models_User : dependensi
+    App_Http_Controllers_Admin_AdminProductController ..> App_Models_Notification : dependensi
+    App_Http_Controllers_Admin_ChatController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_ChatController ..> App_Models_Chat : dependensi
+    App_Http_Controllers_Admin_ChatController ..> App_Models_ChatMessage : dependensi
+    App_Http_Controllers_Admin_CustomerController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_CustomerController ..> App_Models_User : dependensi
+    App_Http_Controllers_Admin_CustomerController ..> App_Services_AuditLogService : dependensi
+    App_Http_Controllers_Admin_CustomerController ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Http_Controllers_Admin_MembershipController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_MembershipController ..> App_Models_User : dependensi
+    App_Http_Controllers_Admin_MembershipController ..> App_Models_Notification : dependensi
+    App_Http_Controllers_Admin_MembershipController ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Http_Controllers_Admin_MembershipController ..> App_Services_AuditLogService : dependensi
+    App_Http_Controllers_Admin_MembershipController ..> App_Models_PointTransaction : dependensi
+    App_Http_Controllers_Admin_NotificationController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_OrderStatusController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_ProductReviewController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_ReportController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_ReturnController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_ReviewController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_StaticContentController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_StockOpnameController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_StockOpnameController ..> App_Models_StockOpname : dependensi
+    App_Http_Controllers_Admin_StockOpnameController ..> App_Services_StockInventoryService : dependensi
+    App_Http_Controllers_Admin_StockOpnameController ..> App_Models_Produk : dependensi
+    App_Http_Controllers_Admin_StockOpnameController ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Http_Controllers_Admin_StockProcurementController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_StockProcurementController ..> App_Models_StockProcurement : dependensi
+    App_Http_Controllers_Admin_StockProcurementController ..> App_Models_Supplier : dependensi
+    App_Http_Controllers_Admin_StockProcurementController ..> App_Models_Produk : dependensi
+    App_Http_Controllers_Admin_StockProcurementController ..> App_Services_StockInventoryService : dependensi
+    App_Http_Controllers_Admin_StockProcurementController ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Http_Controllers_Admin_SupplierController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_SupplierController ..> App_Models_Supplier : dependensi
+    App_Http_Controllers_Admin_SupplierController ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Http_Controllers_Admin_SupplierController ..> App_Models_User : dependensi
+    App_Http_Controllers_Admin_WarehouseController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Admin_WarehouseController ..> App_Models_StockProcurement : dependensi
+    App_Http_Controllers_Admin_WarehouseController ..> App_Models_StockMovement : dependensi
+    App_Http_Controllers_Admin_WarehouseController ..> App_Services_StockInventoryService : dependensi
+    App_Http_Controllers_Api_ApiProductController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Api_ApiProductController ..> App_Models_Produk : dependensi
+    App_Http_Controllers_Api_ApiProductFavoriteController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Api_ApiProductFavoriteController ..> App_Models_ProductFavorite : dependensi
+    App_Http_Controllers_Api_ApiProductFavoriteController ..> App_Models_Produk : dependensi
+    App_Http_Controllers_Api_ApiProductFavoriteController ..> App_Models_ShoppingCard : dependensi
+    App_Http_Controllers_Api_ApiShoppingCardController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Api_ApiShoppingCardController ..> App_Models_ShoppingCard : dependensi
+    App_Http_Controllers_Api_ApiShoppingCardController ..> App_Models_Produk : dependensi
+    App_Http_Controllers_Api_ApiUserAddressController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Api_ApiUserAddressController ..> App_Models_UserAddress : dependensi
+    App_Http_Controllers_Api_ApiUserController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Api_ApiUserController ..> App_Models_User : dependensi
+    App_Http_Controllers_Api_WebAuthController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Api_WebAuthController ..> App_Support_WebApi_Viewer : dependensi
+    App_Http_Controllers_Auth_UserController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Auth_UserController ..> App_Models_User : dependensi
+    App_Http_Controllers_Auth_UserController ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Http_Controllers_Controller ..> App_Support_WebApi_Page : dependensi
+    App_Http_Controllers_ProofController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_ChatController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_ChatController ..> App_Models_Chat : dependensi
+    App_Http_Controllers_Customer_ChatController ..> App_Models_ChatMessage : dependensi
+    App_Http_Controllers_Customer_ChatController ..> App_Models_Produk : dependensi
+    App_Http_Controllers_Customer_ChatController ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Http_Controllers_Customer_CustomerProductController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_CustomerProductController ..> App_Models_KontenSlideShow : dependensi
+    App_Http_Controllers_Customer_CustomerProductController ..> App_Models_Produk : dependensi
+    App_Http_Controllers_Customer_CustomerProductController ..> App_Services_ProductService : dependensi
+    App_Http_Controllers_Customer_CustomerProductController ..> App_Support_AssetUrl : dependensi
+    App_Http_Controllers_Customer_CustomerProductController ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Http_Controllers_Customer_FavoriteController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_MembershipController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_MembershipController ..> App_Models_MembershipReward : dependensi
+    App_Http_Controllers_Customer_MembershipController ..> App_Models_Notification : dependensi
+    App_Http_Controllers_Customer_NotificationController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_ProductFavoriteController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_ReviewController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_UserAddressController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_UserProfileController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_CheckOutController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_CheckOutController ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Http_Controllers_Customer_CheckOutController ..> App_Models_ShoppingCard : dependensi
+    App_Http_Controllers_Customer_CheckOutController ..> App_Models_User : dependensi
+    App_Http_Controllers_Customer_CheckOutController ..> App_Models_MetodePengiriman : dependensi
+    App_Http_Controllers_Customer_CheckOutController ..> App_Models_MetodePembayaran : dependensi
+    App_Http_Controllers_Customer_CheckOutController ..> App_Support_AssetUrl : dependensi
+    App_Http_Controllers_Customer_CheckOutController ..> App_Models_UserRewardRedemption : dependensi
+    App_Http_Controllers_Customer_OrderReviewController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_OrderReviewController ..> App_Models_OrderItem : dependensi
+    App_Http_Controllers_Customer_OrderReviewController ..> App_Models_OrderReview : dependensi
+    App_Http_Controllers_Customer_PaymentController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_PurchaseHistoryController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_ReturnController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_ShoppingCardController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Customer_TransactionController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Supplier_ProcurementController --|> App_Http_Controllers_Controller : extends
+    App_Http_Controllers_Supplier_ProcurementController ..> App_Models_StockProcurement : dependensi
+    App_Http_Controllers_Supplier_ProcurementController ..> App_Models_Supplier : dependensi
+    App_Http_Middleware_AdminMiddleware ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Http_Middleware_WebApi ..> App_Support_WebApi_Viewer : dependensi
+    App_Http_Requests_AddToCartRequest --|> Illuminate_Foundation_Http_FormRequest : extends
+    App_Http_Requests_CheckoutRequest --|> Illuminate_Foundation_Http_FormRequest : extends
+    App_Http_Requests_StoreProductRequest --|> Illuminate_Foundation_Http_FormRequest : extends
+    App_Http_Requests_UpdateProductRequest --|> Illuminate_Foundation_Http_FormRequest : extends
+    App_Models_AuditLog --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_AuditLog --> App_Models_User : relasi
+    App_Models_KontenAboutUs --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_KontenIcon --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_KontenSlideShow --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_ProductFavorite --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_ProductFavorite --> App_Models_User : relasi
+    App_Models_ProductFavorite --> App_Models_Produk : relasi
+    App_Models_ProductSizeStock --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_ProductSizeStock --> App_Models_Produk : relasi
+    App_Models_Produk --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_Produk --> App_Models_OrderReview : relasi
+    App_Models_Produk --> App_Models_ProductSizeStock : relasi
+    App_Models_Produk --> App_Models_WarehouseStock : relasi
+    App_Models_Produk --> App_Models_StockMovement : relasi
+    App_Models_Produk ..> App_Support_AssetUrl : dependensi
+    App_Models_Review --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_Review --> App_Models_User : relasi
+    App_Models_ShoppingCard --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_ShoppingCard --> App_Models_User : relasi
+    App_Models_ShoppingCard --> App_Models_Produk : relasi
+    App_Models_User --|> Illuminate_Foundation_Auth_User : extends
+    App_Models_User --> App_Models_Order : relasi
+    App_Models_User --> App_Models_UserAddress : relasi
+    App_Models_User --> App_Models_PointTransaction : relasi
+    App_Models_User --> App_Models_UserRewardRedemption : relasi
+    App_Models_User --> App_Models_Supplier : relasi
+    App_Models_UserAddress --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_UserAddress --> App_Models_User : relasi
+    App_Models_Chat --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_Chat --> App_Models_User : relasi
+    App_Models_Chat --> App_Models_ChatMessage : relasi
+    App_Models_ChatMessage --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_ChatMessage --> App_Models_Chat : relasi
+    App_Models_ChatMessage --> App_Models_User : relasi
+    App_Models_MembershipReward --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_MembershipReward --> App_Models_UserRewardRedemption : relasi
+    App_Models_Notification --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_Notification --> App_Models_User : relasi
+    App_Models_PointTransaction --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_PointTransaction --> App_Models_User : relasi
+    App_Models_PointTransaction --> App_Models_Order : relasi
+    App_Models_UserRewardRedemption --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_UserRewardRedemption --> App_Models_User : relasi
+    App_Models_UserRewardRedemption --> App_Models_MembershipReward : relasi
+    App_Models_Checkout --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_Checkout --> App_Models_User : relasi
+    App_Models_Checkout --> App_Models_CheckoutItem : relasi
+    App_Models_Checkout --> App_Models_StatusTransaksi : relasi
+    App_Models_Checkout --> App_Models_OrderReview : relasi
+    App_Models_CheckoutItem --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_CheckoutItem --> App_Models_Checkout : relasi
+    App_Models_CheckoutItem --> App_Models_Produk : relasi
+    App_Models_CheckoutItem --> App_Models_OrderReview : relasi
+    App_Models_DeliveryStatus --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_DeliveryStatus --> App_Models_Checkout : relasi
+    App_Models_MetodePembayaran --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_MetodePengiriman --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_Order --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_Order --> App_Models_User : relasi
+    App_Models_Order --> App_Models_MetodePengiriman : relasi
+    App_Models_Order --> App_Models_MetodePembayaran : relasi
+    App_Models_Order --> App_Models_DeliveryStatus : relasi
+    App_Models_Order --> App_Models_OrderItem : relasi
+    App_Models_Order --> App_Models_UserRewardRedemption : relasi
+    App_Models_OrderItem --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_OrderItem --> App_Models_Order : relasi
+    App_Models_OrderItem --> App_Models_Produk : relasi
+    App_Models_OrderItem --> App_Models_OrderReview : relasi
+    App_Models_OrderItem --> App_Models_ProductReturn : relasi
+    App_Models_OrderReview --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_OrderReview --> App_Models_User : relasi
+    App_Models_OrderReview --> App_Models_OrderItem : relasi
+    App_Models_OrderReview --> App_Models_Order : relasi
+    App_Models_OrderReview --> App_Models_Produk : relasi
+    App_Models_OrderStatusHistory --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_OrderStatusHistory --> App_Models_Order : relasi
+    App_Models_OrderStatusHistory --> App_Models_DeliveryStatus : relasi
+    App_Models_ProductReturn --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_ProductReturn --> App_Models_User : relasi
+    App_Models_ProductReturn --> App_Models_Order : relasi
+    App_Models_ProductReturn --> App_Models_OrderItem : relasi
+    App_Models_ProductReturn --> App_Models_Produk : relasi
+    App_Models_ProductReturn ..> App_Models_OrderStatusHistory : dependensi
+    App_Models_StatusTransaksi --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_StatusTransaksi --> App_Models_Checkout : relasi
+    App_Models_ProductOrder --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_ProductOrder --> App_Models_User : relasi
+    App_Models_ProductOrder --> App_Models_MetodePengiriman : relasi
+    App_Models_ProductOrder --> App_Models_MetodePembayaran : relasi
+    App_Models_ProductOrder --> App_Models_ProductOrderDetail : relasi
+    App_Models_ProductOrderDetail --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_ProductOrderDetail --> App_Models_ProductOrder : relasi
+    App_Models_ProductOrderDetail --> App_Models_Produk : relasi
+    App_Models_ProductOrderItem --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_StockMovement --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_StockMovement --> App_Models_Produk : relasi
+    App_Models_StockMovement --> App_Models_User : relasi
+    App_Models_StockOpname --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_StockOpname --> App_Models_Produk : relasi
+    App_Models_StockOpname --> App_Models_User : relasi
+    App_Models_StockProcurement --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_StockProcurement --> App_Models_Supplier : relasi
+    App_Models_StockProcurement --> App_Models_StockProcurementItem : relasi
+    App_Models_StockProcurement --> App_Models_User : relasi
+    App_Models_StockProcurementItem --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_StockProcurementItem --> App_Models_StockProcurement : relasi
+    App_Models_StockProcurementItem --> App_Models_Produk : relasi
+    App_Models_Supplier --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_Supplier --> App_Models_User : relasi
+    App_Models_Supplier --> App_Models_StockProcurement : relasi
+    App_Models_WarehouseStock --|> Illuminate_Database_Eloquent_Model : extends
+    App_Models_WarehouseStock --> App_Models_Produk : relasi
+    App_Models_WarehouseStock --> App_Models_User : relasi
+    App_Observers_OrderObserver ..> App_Models_Notification : dependensi
+    App_Observers_OrderObserver ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Observers_OrderObserver ..> App_Models_Produk : dependensi
+    App_Observers_ProductObserver ..> App_Models_Notification : dependensi
+    App_Observers_ProductReturnObserver ..> App_Models_Notification : dependensi
+    App_Observers_ProductReturnObserver ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Observers_ReviewObserver ..> App_Models_Notification : dependensi
+    App_Observers_ReviewObserver ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Providers_AppServiceProvider --|> Illuminate_Support_ServiceProvider : extends
+    App_Providers_AppServiceProvider ..> App_Models_Order : dependensi
+    App_Providers_AppServiceProvider ..> App_Observers_OrderObserver : dependensi
+    App_Providers_AppServiceProvider ..> App_Models_OrderReview : dependensi
+    App_Providers_AppServiceProvider ..> App_Observers_ReviewObserver : dependensi
+    App_Providers_AppServiceProvider ..> App_Models_Produk : dependensi
+    App_Providers_AppServiceProvider ..> App_Observers_ProductObserver : dependensi
+    App_Providers_AppServiceProvider ..> App_Models_ProductReturn : dependensi
+    App_Providers_AppServiceProvider ..> App_Observers_ProductReturnObserver : dependensi
+    App_Providers_AppServiceProvider ..> App_Models_User : dependensi
+    App_Services_AuditLogService ..> App_Models_AuditLog : dependensi
+    App_Services_MemberNotificationService ..> App_Models_Notification : dependensi
+    App_Services_MemberNotificationService ..> App_Support_WebApi_FrontendUrl : dependensi
+    App_Services_MemberNotificationService ..> App_Models_User : dependensi
+    App_Services_MemberNotificationService ..> App_Models_Chat : dependensi
+    App_Services_MemberNotificationService ..> App_Models_ChatMessage : dependensi
+    App_Services_OrderService ..> App_Models_Order : dependensi
+    App_Services_OrderService ..> App_Models_ShoppingCard : dependensi
+    App_Services_OrderService ..> App_Models_OrderItem : dependensi
+    App_Services_OrderService ..> App_Models_OrderStatusHistory : dependensi
+    App_Support_WebApi_Page ..> App_Support_WebApi_Viewer : dependensi
+    App_Support_WebApi_Page ..> App_Models_User : dependensi
+    App_Support_WebApi_Page ..> App_Models_Produk : dependensi
+    App_Support_WebApi_Page ..> App_Models_Notification : dependensi
+    App_Support_WebApi_Page ..> App_Models_ProductReturn : dependensi
+    App_Support_WebApi_Page ..> App_Models_StockProcurement : dependensi
+    App_Support_WebApi_Page ..> App_Models_StockProcurementItem : dependensi
+    App_Support_WebApi_Page ..> App_Models_MembershipReward : dependensi

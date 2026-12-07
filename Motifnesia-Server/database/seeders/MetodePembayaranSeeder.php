@@ -9,7 +9,7 @@ class MetodePembayaranSeeder extends Seeder
 {
     public function run()
     {
-        if (DB::table('metode_pembayaran')->count() > 0) {
+        if (DB::table('metode_pembayaran')->whereNull('midtrans_channel')->exists()) {
             return;
         }
 

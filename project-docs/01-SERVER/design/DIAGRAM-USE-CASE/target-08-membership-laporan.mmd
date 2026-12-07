@@ -1,0 +1,56 @@
+usecase-beta
+    %% TARGET: nama dan aktor UC mengikuti indeks skenario.
+    %% Relasi dan use case pendukung adalah PROPOSED; lihat README.
+    direction LR
+
+    actor Customer("Customer")
+    actor Owner("Super Admin Owner")
+    actor Finance("Admin Finance")
+    actor Kasir("Admin Kasir")
+    actor Gudang("Admin Gudang")
+
+    systemBoundary "MotifNesia"
+        UC52("UC-52 Melihat Informasi Membership")
+        UC53("UC-53 Mendaftar Membership")
+        UC54("UC-54 Menukarkan Poin dengan Reward")
+        UC55("UC-55 Mengelola Program Membership")
+        UC56("UC-56 Mengelola Reward Membership")
+        UC57("UC-57 Mengelola Poin Membership")
+        UC58("UC-58 Melihat Notifikasi")
+        UC59("UC-59 Mengelola Notifikasi")
+        UC60("UC-60 Mengelola Konten Promosi")
+        UC61("UC-61 Mengirim Broadcast Promosi")
+        UC62("UC-62 Mengelola Laporan Penjualan")
+        UC63("UC-63 Melihat Laporan Persediaan")
+        UC64("UC-64 Melihat Laporan Pengadaan")
+        validasi_reward("Periksa kelayakan dan saldo poin [pendukung]")
+    end
+
+    Customer -- UC52
+    Customer -- UC53
+    Customer -- UC54
+    Kasir -- UC55
+    Owner -- UC55
+    Kasir -- UC56
+    Owner -- UC56
+    Kasir -- UC57
+    Owner -- UC57
+    Customer -- UC58
+    Owner -- UC58
+    Finance -- UC58
+    Kasir -- UC58
+    Gudang -- UC58
+    Customer -- UC59
+    Kasir -- UC60
+    Owner -- UC60
+    Kasir -- UC61
+    Owner -- UC61
+    Finance -- UC62
+    Owner -- UC62
+    Gudang -- UC63
+    Owner -- UC63
+    Gudang -- UC64
+    Owner -- UC64
+
+    %% Relasi PROPOSED berdasarkan skenario; bukan urutan waktu.
+    UC54 ..> : include validasi_reward

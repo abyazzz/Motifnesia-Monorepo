@@ -17,7 +17,7 @@ class StaticContentController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('can:is-owner'),
+            new Middleware('can:is-kasir'),
         ];
     }
 

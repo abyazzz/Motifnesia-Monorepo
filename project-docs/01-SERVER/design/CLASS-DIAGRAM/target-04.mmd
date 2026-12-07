@@ -1,0 +1,29 @@
+classDiagram
+    direction TB
+    class CustomerAccountService["PROPOSED CustomerAccountService"] {
+        +updateCustomer()
+        +changeAccountStatus()
+    }
+    class OrderCancellationService["PROPOSED OrderCancellationService"] {
+        +requestCancellation()
+        +approveCancellation()
+        +cancelExpired()
+    }
+    class InventoryOperationService["PROPOSED InventoryOperationService"] {
+        +recordMovement()
+        +recordPhysicalCount()
+        +adjustStock()
+        +listMovements()
+    }
+    class LiveChatDeliveryService["PROPOSED LiveChatDeliveryService"] {
+        +publishMessage()
+    }
+    class StockReservationService["PROPOSED StockReservationService"] {
+        +releaseOnCancellation()
+        +releaseExpired()
+    }
+    class MembershipProgramService["PROPOSED MembershipProgramService"] {
+        +reverseAward()
+    }
+    OrderCancellationService ..> StockReservationService : pelepasan usulan
+    OrderCancellationService ..> MembershipProgramService : reversal usulan

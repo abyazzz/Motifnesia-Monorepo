@@ -29,6 +29,32 @@
     .btn-magnetic {
         transition: transform 0.2s cubic-bezier(0.25, 1, 0.5, 1);
     }
+
+    .checkout-addresses { display: grid; gap: 12px; }
+    .checkout-addresses label { display: flex; align-items: start; gap: 12px; cursor: pointer; font-size: .9rem; line-height: 1.6; }
+    .checkout-addresses input { width: 18px; height: 18px; margin-top: 3px; flex-shrink: 0; accent-color: #c9a84c; }
+    .checkout-address-link { margin-top: 14px; color: #c9a84c; font-weight: 700; cursor: pointer; }
+
+    #checkout-address-dialog {
+        width: min(560px, calc(100% - 32px));
+        max-height: calc(100dvh - 32px);
+        margin: auto;
+        padding: 24px;
+        overflow: auto;
+        background: #24201b;
+        color: #fff;
+        border: 1px solid rgba(145, 118, 75, .3);
+        border-radius: 20px;
+    }
+
+    html.customer-light #checkout-address-dialog { background: #f8f1e6; color: #2d2416; }
+    #checkout-address-dialog::backdrop { background: rgba(0, 0, 0, .6); }
+    #checkout-address-dialog :is(input, textarea):focus-visible { outline: 2px solid #c9a84c !important; }
+    .checkout-address-actions { display: flex; justify-content: end; flex-wrap: wrap; gap: 12px; }
+    .checkout-address-actions button { padding: 9px 18px; border-radius: 999px; cursor: pointer; }
+    .checkout-address-actions button[type="submit"] { background: #c9a84c; color: #17120a; font-weight: 700; }
+    .checkout-address-error { color: #ea7878; margin-bottom: 12px; }
+    html.customer-light .checkout-address-error { color: #a32b2b; }
 </style>
 
 <div style="position:relative;min-height:100vh;padding-top:88px;padding-bottom:60px;background:#131313;overflow:hidden;">
@@ -50,11 +76,20 @@
                         <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                         Alamat Pengiriman
                     </h3>
-                    <div style="display:flex;align-items:flex-start;gap:12px;">
-                        <input type="radio" name="alamat_radio" id="alamat_default" checked style="width:18px;height:18px;accent-color:#c9a84c;margin-top:3px;flex-shrink:0;">
-                        <label for="alamat_default" style="color:rgba(255,255,255,.75);font-size:.9rem;line-height:1.6;cursor:pointer;">{{ $defaultAddress }}</label>
+                    <div id="checkout-addresses" class="checkout-addresses">
+                        @forelse(($shippingAddresses ?? []) as $address)
+                            <label>
+                                <input type="radio" name="address_id" value="{{ $address['id'] }}" @checked($loop->first)>
+                                <span>
+                                    @if($address['label'])<strong>{{ $address['label'] }}</strong><br>@endif
+                                    {{ $address['formatted_address'] }}
+                                </span>
+                            </label>
+                        @empty
+                            <p id="checkout-address-empty">Tambahkan alamat pengiriman untuk melanjutkan.</p>
+                        @endforelse
                     </div>
-                    <input type="hidden" id="alamat_input" value="{{ $defaultAddress }}">
+                    <button type="button" id="checkout-add-address" class="checkout-address-link">+ Tambah Alamat Lain</button>
                 </div>
             </div>
 
@@ -73,7 +108,7 @@
                     <div style="display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05);{{ $loop->last ? 'border-bottom:none;' : '' }}">
                         <img src="{{ $product['gambar_url'] ?? \App\Support\AssetUrl::product($product['gambar'] ?? null) }}" alt="{{ $product['nama'] }}" style="width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.08);flex-shrink:0;">
                         <div style="flex:1;">
-                            <p style="color:rgba(255,255,255,.9);font-weight:600;font-size:.9rem;margin-bottom:4px;">{{ $product['nama'] }} <span style="color:rgba(255,255,255,.4);">— {{ $product['ukuran'] }}</span></p>
+                            <p style="color:rgba(255,255,255,.9);font-weight:600;font-size:.9rem;margin-bottom:4px;">{{ $product['nama'] }} <span style="color:rgba(255,255,255,.4);">— Lengan {{ ucfirst($product['jenis_lengan']) }} · {{ $product['ukuran'] }}</span></p>
                             <div style="display:flex;align-items:center;gap:8px;">
                                 <span style="color:rgba(255,255,255,.5);font-size:.82rem;">{{ $product['qty'] }}x Rp {{ number_format($hargaDiskon, 0, ',', '.') }}</span>
                                 @if($diskonPersen > 0)
@@ -203,6 +238,19 @@
         </div>
     </div>
 </div>
+
+<dialog id="checkout-address-dialog" aria-labelledby="checkout-address-title">
+    <h2 id="checkout-address-title" class="mb-4 text-xl font-bold">Tambah Alamat Lain</h2>
+    <form id="checkout-address-form" action="{{ route('customer.profile.addresses.store') }}" method="POST">
+        @csrf
+        @include('customer.partials.addressFields')
+        <p class="checkout-address-error" id="checkout-address-error" role="alert" hidden></p>
+        <div class="checkout-address-actions">
+            <button type="button" id="checkout-cancel-address">Batal</button>
+            <button type="submit">Simpan Alamat</button>
+        </div>
+    </form>
+</dialog>
 @endsection
 
 @php
@@ -335,7 +383,9 @@ document.addEventListener('DOMContentLoaded', function() {
         animate();
     }
 
-    // ==================== 5. CHECKOUT CALCULATIONS & FETCH ====================
+});
+
+document.addEventListener('DOMContentLoaded', () => {
     const subtotal = @json((int) $subtotalProduk);
     const tierDiscount = @json((int) ($tierDiscount ?? 0));
     const vouchers = @json($checkoutVoucherOptions);
@@ -391,32 +441,96 @@ document.addEventListener('DOMContentLoaded', function() {
     const checkedPengiriman = document.querySelector('input[name="metode_pengiriman"]:checked');
     if (checkedPengiriman) updateTotals();
 
-    document.getElementById('btn_bayar').addEventListener('click', function() {
-        const alamat = document.getElementById('alamat_input').value;
+    const addressDialog = document.getElementById('checkout-address-dialog');
+    const addressForm = document.getElementById('checkout-address-form');
+    const addressError = document.getElementById('checkout-address-error');
+    const saveAddress = addressForm.querySelector('[type="submit"]');
+    const cancelAddress = document.getElementById('checkout-cancel-address');
+    document.getElementById('checkout-add-address').addEventListener('click', () => addressDialog.showModal());
+    cancelAddress.addEventListener('click', () => addressDialog.close());
+    addressDialog.addEventListener('cancel', event => {
+        if (saveAddress.disabled) event.preventDefault();
+    });
+
+    addressForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (saveAddress.disabled) return;
+        const body = new FormData(addressForm);
+        addressError.hidden = true;
+        saveAddress.disabled = cancelAddress.disabled = true;
+        try {
+            const response = await fetch(addressForm.action, { method: 'POST', headers: { 'Accept': 'application/json' }, body });
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                const fieldError = Object.values(data.errors || {}).flat()[0];
+                throw new Error(fieldError || data.message || 'Alamat gagal disimpan.');
+            }
+
+            const entry = document.createElement('label');
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'address_id';
+            radio.value = data.address.id;
+            const details = document.createElement('span');
+            if (data.address.label) {
+                const title = document.createElement('strong');
+                title.textContent = data.address.label;
+                details.append(title, document.createElement('br'));
+            }
+            details.append(data.formatted_address);
+            entry.append(radio, details);
+            document.getElementById('checkout-address-empty')?.remove();
+            document.getElementById('checkout-addresses').append(entry);
+            radio.checked = true;
+            addressForm.reset();
+            addressDialog.close();
+            radio.focus();
+        } catch (error) {
+            addressError.textContent = error.message;
+            addressError.hidden = false;
+        } finally {
+            saveAddress.disabled = cancelAddress.disabled = false;
+        }
+    });
+
+    const payButton = document.getElementById('btn_bayar');
+    payButton.addEventListener('click', async () => {
+        if (payButton.disabled) return;
+        const address = document.querySelector('input[name="address_id"]:checked');
         const metodePengiriman = document.querySelector('input[name="metode_pengiriman"]:checked');
         const metodePembayaran = document.querySelector('input[name="metode_pembayaran"]:checked');
 
+        if (!address) {
+            alert('Tambahkan atau pilih alamat pengiriman terlebih dahulu.');
+            return;
+        }
         if (!metodePengiriman || !metodePembayaran) {
             alert('Pilih metode pengiriman dan pembayaran terlebih dahulu.');
             return;
         }
 
-        fetch('{{ route("customer.checkout.store") }}', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-            body: JSON.stringify({
-                alamat: alamat,
-                metode_pengiriman_id: metodePengiriman.value,
-                metode_pembayaran_id: metodePembayaran.value,
-                voucher_code: document.getElementById('voucher_code')?.value || '',
-            })
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.success) window.location.href = data.redirect_url;
-            else alert(data.message || 'Terjadi kesalahan.');
-        })
-        .catch(() => alert('Terjadi kesalahan. Silakan coba lagi.'));
+        payButton.disabled = true;
+        try {
+            const response = await fetch('{{ route("customer.checkout.store") }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                body: JSON.stringify({
+                    address_id: address.value,
+                    metode_pengiriman_id: metodePengiriman.value,
+                    metode_pembayaran_id: metodePembayaran.value,
+                    voucher_code: document.getElementById('voucher_code')?.value || '',
+                }),
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(data.message || 'Checkout gagal. Silakan coba lagi.');
+
+            const paymentUrl = new URL(@json(route('customer.payment.index', absolute: false)), window.location.origin);
+            paymentUrl.searchParams.set('order', data.order_id);
+            window.location.assign(paymentUrl);
+        } catch (error) {
+            payButton.disabled = false;
+            alert(error.message);
+        }
     });
 });
 </script>

@@ -121,7 +121,7 @@ Ada 64 UC dari TA §3.2.1–3.2.2. [Skenario](00-GLOBAL/USE-CASE-SCENARIOS.md) �
 | ERD CURRENT | Mermaid dan Draw.io dari migration, 42 nama tabel cocok dalam pemeriksaan statis. Skema database fisik, setiap FK dan constraint belum diverifikasi. |
 | ERD TARGET | 14 entitas PROPOSED, belum menjadi skema implementasi. Cardinality, unique dan aturan keputusan tertentu TBD. |
 | Class CURRENT | 101 class dan 374 nama method/parameter diperiksa terhadap source; return type, trait dan dependency lengkap belum semua diverifikasi. |
-| Class TARGET | 18 class PROPOSED dengan kandidat reuse; keputusan class terpisah dan metode final TBD. |
+| Class TARGET | Baseline Phase 3 memuat 18 class PROPOSED; [audit terbaru](01-SERVER/design/CLASS-DIAGRAM/AUDIT-USE-CASE.md) mencatat 22 opsi dan konflik refund. Keputusan class terpisah dan metode final TBD. |
 | Wireframe | Pemilik menyatakan visual Phase 2 cukup untuk dokumentasi saat ini. File dipertahankan. Review visual editor Draw.io menyeluruh belum dilakukan. |
 | Server | Kebutuhan dan gap siap ditelaah tim. Kontrak gateway, data, transaksi dan migrasi masih membutuhkan keputusan. |
 | Client Web dan Mobile | Target 1:1 tersedia untuk perencanaan. Gap aktual, API target, peran dan uji perlu diselesaikan sebelum dinyatakan siap rilis. |

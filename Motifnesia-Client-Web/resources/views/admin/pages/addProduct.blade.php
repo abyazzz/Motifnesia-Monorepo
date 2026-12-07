@@ -262,9 +262,9 @@
                             {{-- Stok --}}
                             <div>
                                 <label for="stock" class="block text-sm font-semibold text-gray-700 mb-2">Total Stok</label>
-                                <input type="number" id="stock" name="stock" value="{{ old('stock', $product['stock']) }}" min="0" required readonly
+                                <input type="number" id="stock" value="0" min="0" readonly
                                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 @error('stock') border-red-500 @enderror">
-                                <p class="text-xs text-gray-500 mt-1">Terisi otomatis dari stok per ukuran.</p>
+                                <p class="text-xs text-gray-500 mt-1">Jumlah seluruh varian lengan dan ukuran.</p>
                                 @error('stock')
                                     <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
                                 @enderror
@@ -338,45 +338,28 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {{-- Ukuran --}}
-                            <div>
-                                <label for="ukuran" class="block text-sm font-semibold text-gray-700 mb-2">Ukuran Utama</label>
-                                <select id="ukuran" name="ukuran"
-                                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
-                                    <option value="">-- Pilih Ukuran --</option>
-                                    <option value="S" {{ old('ukuran', $product['ukuran']) == 'S' ? 'selected' : '' }}>S</option>
-                                    <option value="M" {{ old('ukuran', $product['ukuran']) == 'M' ? 'selected' : '' }}>M</option>
-                                    <option value="L" {{ old('ukuran', $product['ukuran']) == 'L' ? 'selected' : '' }}>L</option>
-                                    <option value="XL" {{ old('ukuran', $product['ukuran']) == 'XL' ? 'selected' : '' }}>XL</option>
-                                </select>
-                            </div>
-
-                            {{-- Jenis Lengan --}}
-                            <div>
-                                <label for="jenis_lengan" class="block text-sm font-semibold text-gray-700 mb-2">Jenis Lengan</label>
-                                <select id="jenis_lengan" name="jenis_lengan"
-                                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
-                                    <option value="">-- Pilih Jenis Lengan --</option>
-                                    <option value="Pendek" {{ old('jenis_lengan', $product['jenis_lengan']) == 'Pendek' ? 'selected' : '' }}>Pendek</option>
-                                    <option value="Panjang" {{ old('jenis_lengan', $product['jenis_lengan']) == 'Panjang' ? 'selected' : '' }}>Panjang</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-semibold text-gray-700 mb-2">Stok Per Ukuran</label>
-                            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-                                @foreach(['S','M','L','XL'] as $size)
-                                    <div>
-                                        <label class="block text-xs font-semibold text-gray-500 mb-1">{{ $size }}</label>
-                                        <input type="number" name="size_stocks[{{ $size }}]" value="{{ old('size_stocks.' . $size, 0) }}" min="0"
-                                               class="size-stock-input w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
-                                    </div>
-                                @endforeach
-                            </div>
-                            <p class="text-xs text-gray-500 mt-2">Sistem akan validasi keranjang dan checkout berdasarkan ukuran yang dipilih customer.</p>
-                        </div>
+                        @foreach($sleeves as $sleeve => $label)
+                            <fieldset class="rounded-xl border border-white/10 p-4">
+                                <legend class="px-2 text-sm font-bold text-gray-700">{{ $label }}</legend>
+                                <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                                    @foreach($sizes as $size)
+                                        @php
+                                            $field = 'variant_stocks.'.$sleeve.'.'.$size;
+                                            $input = 'stock-'.$sleeve.'-'.$size;
+                                        @endphp
+                                        <div>
+                                            <label for="{{ $input }}" class="mb-1 block text-xs font-semibold text-gray-500">{{ $size }}</label>
+                                            <input type="number" id="{{ $input }}" name="variant_stocks[{{ $sleeve }}][{{ $size }}]"
+                                                   value="{{ old($field, 0) }}" min="0" max="1000000"
+                                                   class="variant-stock-input w-full rounded-lg border border-gray-300 px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                            @error($field)
+                                                <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
+                                            @enderror
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </fieldset>
+                        @endforeach
 
                         {{-- Tags --}}
                         <div>
@@ -413,13 +396,11 @@
                 <div class="lg:col-span-1">
                     <div class="glass-card rounded-2xl p-6">
                         <h3 class="text-lg font-semibold text-gray-800 mb-4">Foto Produk</h3>
-                        <div class="mb-4">
-                            <img src="{{ $product['image'] }}" alt="Pratinjau Produk" 
-                                 class="w-full h-64 object-cover rounded-lg border-2 border-gray-200" id="productPreview">
-                        </div>
-                        <input type="file" name="image" id="elect-image-button" accept="image/*"
-                           class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm">
-                        <p class="text-xs text-gray-500 mt-2">Format: JPG, PNG. Max: 2MB</p>
+                        <label for="product-images" class="block text-sm font-semibold mb-2">Pilih 1–5 foto produk</label>
+                        <input type="file" name="images[]" id="product-images" accept="image/jpeg,image/png,image/webp,image/gif" multiple required
+                            class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm">
+                        <p class="text-xs text-gray-500 mt-2">Maksimal 2 MB per foto. Foto pertama menjadi foto utama.</p>
+                        <div id="product-image-previews" class="mt-4 flex flex-wrap gap-2"></div>
 
                         <label class="mt-5 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 cursor-pointer">
                             <input type="checkbox" name="notify_members" value="1" class="mt-1 h-4 w-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500" {{ old('notify_members') ? 'checked' : '' }}>
@@ -431,7 +412,7 @@
                         
                         <div class="mt-6 pt-6 border-t border-gray-200">
                             <button type="submit" 
-                                    class="btn-magnetic w-full flex items-center justify-center gap-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-semibold px-6 py-3 rounded-lg shadow-lg hover:shadow-xl transition-all">
+                                    class=" w-full flex items-center justify-center gap-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-semibold px-6 py-3 rounded-lg shadow-lg transition-colors">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                                 </svg>
@@ -445,26 +426,35 @@
     </div>
     <script>
         document.addEventListener('DOMContentLoaded', function(){
-            const fileInput = document.getElementById('elect-image-button');
-            const preview = document.getElementById('productPreview');
+            const fileInput = document.getElementById('product-images');
+            const previews = document.getElementById('product-image-previews');
             const priceInput = document.getElementById('price');
             const diskonInput = document.getElementById('diskon_persen');
             const totalHargaDisplay = document.getElementById('total_harga_display');
             const stockInput = document.getElementById('stock');
-            const sizeStockInputs = document.querySelectorAll('.size-stock-input');
+            const variantStockInputs = document.querySelectorAll('.variant-stock-input');
 
-            // Handle image preview
-            if (fileInput) {
-                fileInput.addEventListener('change', function(e){
-                    const file = e.target.files && e.target.files[0];
-                    if (!file) return;
+            fileInput.addEventListener('change', () => {
+                previews.replaceChildren();
+                const files = Array.from(fileInput.files);
+                const error = files.length > 5
+                    ? 'Pilih maksimal 5 foto.'
+                    : files.some(file => file.size > 2 * 1024 * 1024) ? 'Ukuran setiap foto maksimal 2 MB.' : '';
+                fileInput.setCustomValidity(error);
+                if (error) {
+                    fileInput.reportValidity();
+                    return;
+                }
+                files.forEach((file, index) => {
+                    const image = new Image(72, 72);
                     const url = URL.createObjectURL(file);
-                    preview.src = url;
-                    preview.onload = function(){
-                        URL.revokeObjectURL(url);
-                    }
+                    image.alt = 'Pratinjau foto ' + (index + 1);
+                    image.className = 'rounded-lg object-cover';
+                    image.onload = image.onerror = () => URL.revokeObjectURL(url);
+                    image.src = url;
+                    previews.append(image);
                 });
-            }
+            });
 
             // Kalkulasi total harga setelah diskon
             function calculateTotalHarga() {
@@ -496,11 +486,11 @@
 
             function updateTotalStock() {
                 let total = 0;
-                sizeStockInputs.forEach(input => total += parseInt(input.value || '0', 10));
+                variantStockInputs.forEach(input => total += parseInt(input.value || '0', 10));
                 if (stockInput) stockInput.value = total;
             }
 
-            sizeStockInputs.forEach(input => input.addEventListener('input', updateTotalStock));
+            variantStockInputs.forEach(input => input.addEventListener('input', updateTotalStock));
             updateTotalStock();
         });
     </script>

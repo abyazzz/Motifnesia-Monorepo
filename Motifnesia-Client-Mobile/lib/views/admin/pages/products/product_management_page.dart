@@ -42,7 +42,7 @@ class _ProductManagementPageState extends ApiPageState<ProductManagementPage>
       PageHeading(
         'Manajemen produk',
         subtitle: '${all.length} produk aktif',
-        trailing: session.allows('is-owner')
+        trailing: session.allows('is-gudang')
             ? IconButton.filledTonal(
                 tooltip: 'Tambah produk',
                 onPressed: () => openPage(context, '/admin/products/create'),
@@ -96,19 +96,11 @@ class _ProductManagementPageState extends ApiPageState<ProductManagementPage>
                 Icons.info_outline,
                 () => productDetails(product),
               ),
-              if (session.allows('is-owner')) ...[
+              if (session.allows('is-gudang')) ...[
                 actionButton(
-                  'Ubah',
+                  'Edit Data Produk',
                   Icons.edit_outlined,
                   () => editProduct(product),
-                ),
-                actionButton(
-                  'Arsipkan',
-                  Icons.archive_outlined,
-                  () => confirm(
-                    'Arsipkan produk ini?',
-                    '/admin/products/${idOf(product)}/delete',
-                  ),
                 ),
               ],
             ]),

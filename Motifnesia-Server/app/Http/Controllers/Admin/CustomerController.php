@@ -19,7 +19,7 @@ class CustomerController extends Controller
      */
     public function index()
     {
-        Gate::authorize('is-owner');
+        Gate::authorize('is-kasir');
         // Ambil user yang punya minimal 1 order (pernah checkout)
         $customers = User::whereHas('orders')
             ->withCount([
@@ -53,8 +53,9 @@ class CustomerController extends Controller
      */
     public function destroy($id)
     {
-        Gate::authorize('is-owner');
+        Gate::authorize('is-kasir');
         $user = User::findOrFail($id);
+        Gate::authorize('manage-customer-account', $user);
         $nextStatus = ($user->account_status ?? 'active') === 'active' ? 'suspended' : 'active';
 
         $user->update([

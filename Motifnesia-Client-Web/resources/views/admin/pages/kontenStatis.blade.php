@@ -5,15 +5,15 @@
 @section('content')
 <div class="space-y-6">
     {{-- Toolbar --}}
-    <div class="glass-card rounded-2xl p-4 flex items-center justify-between animate-fade-slide-up">
+    <div class="glass-card rounded-2xl p-4 flex items-center justify-between">
         <h2 class="text-xl font-bold font-['Plus_Jakarta_Sans'] text-white">Konten Slideshow</h2>
-        <button id="btn-add" class="flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-semibold py-2.5 px-5 rounded-xl transition-all duration-200 shadow-lg shadow-amber-500/20 hover:scale-[1.02] text-sm">
+        <button id="btn-add" class="flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-semibold py-2.5 px-5 rounded-xl transition-colors shadow-lg text-sm">
             <i class="ri-add-line text-lg"></i> Tambah Slide
         </button>
     </div>
 
     {{-- Table --}}
-    <div class="glass-card rounded-3xl overflow-hidden animate-fade-slide-up" style="animation-delay: 0.1s;">
+    <div class="glass-card rounded-3xl overflow-hidden">
         <div class="overflow-x-auto custom-scrollbar pb-2">
             <table class="w-full text-left text-sm text-slate-300">
                 <thead class="text-xs uppercase bg-slate-800/50 text-slate-400 border-b border-white/5">
@@ -34,10 +34,10 @@
                             <td class="px-6 py-4 font-semibold text-white">{{ $s->judul }}</td>
                             <td class="px-6 py-4">
                                 <div class="flex justify-center gap-2">
-                                    <button class="btn-edit w-9 h-9 bg-blue-500/10 hover:bg-blue-500 text-blue-400 hover:text-white rounded-lg flex items-center justify-center transition-all" data-id="{{ $s->id }}" title="Edit">
+                                    <button class="btn-edit w-9 h-9 bg-blue-500/10 hover:bg-blue-500 text-blue-400 hover:text-white rounded-lg flex items-center justify-center transition-colors" data-id="{{ $s->id }}" title="Edit">
                                         <i class="ri-edit-line text-lg"></i>
                                     </button>
-                                    <button class="btn-delete w-9 h-9 bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white rounded-lg flex items-center justify-center transition-all" data-id="{{ $s->id }}" title="Delete">
+                                    <button class="btn-delete w-9 h-9 bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white rounded-lg flex items-center justify-center transition-colors" data-id="{{ $s->id }}" title="Delete">
                                         <i class="ri-delete-bin-line text-lg"></i>
                                     </button>
                                 </div>
@@ -58,8 +58,8 @@
 </div>
 
 <!-- Modal -->
-<div id="slide-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 items-center justify-center p-4 hidden">
-    <div class="bg-slate-800 border border-white/10 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform scale-95 transition-transform duration-300" id="slide-modal-content">
+<div id="slide-modal" class="fixed inset-0 bg-slate-900/80 z-50 items-center justify-center p-4 hidden">
+    <div class="bg-slate-800 border border-white/10 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col">
         {{-- Header --}}
         <div class="bg-slate-900/50 px-6 py-5 flex items-center justify-between border-b border-white/5">
             <h3 id="modal-title" class="text-lg font-bold font-['Plus_Jakarta_Sans'] text-white">Tambah Slide</h3>
@@ -87,7 +87,7 @@
         {{-- Footer --}}
         <div class="bg-slate-900/50 px-6 py-4 flex items-center justify-end gap-3 border-t border-white/5">
             <button class="btn-cancel bg-white/5 hover:bg-white/10 text-white font-semibold px-5 py-2.5 rounded-xl transition-colors">Batal</button>
-            <button id="modal-save" class="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-semibold px-5 py-2.5 rounded-xl transition-all duration-200 shadow-lg shadow-amber-500/20 hover:scale-[1.02]">Simpan</button>
+            <button id="modal-save" class="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-semibold px-5 py-2.5 rounded-xl transition-colors shadow-lg">Simpan</button>
         </div>
     </div>
 </div>
@@ -95,11 +95,8 @@
 <script>
     const csrfToken = '{{ csrf_token() }}';
     const modal = document.getElementById('slide-modal');
-    const modalContent = document.getElementById('slide-modal-content');
-
     function openModal(mode='create', data=null){
         modal.style.display = 'flex';
-        setTimeout(() => modalContent.classList.remove('scale-95'), 10);
         
         document.getElementById('modal-id').value = data ? data.id : '';
         document.getElementById('modal-judul').value = data ? (data.judul ?? '') : '';
@@ -122,8 +119,7 @@
     }
 
     function closeModal(){ 
-        modalContent.classList.add('scale-95');
-        setTimeout(() => modal.style.display = 'none', 300);
+        modal.style.display = 'none';
     }
 
     document.getElementById('btn-add').addEventListener('click', ()=> openModal('create'));

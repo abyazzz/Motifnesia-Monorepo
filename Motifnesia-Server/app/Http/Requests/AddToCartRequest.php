@@ -23,6 +23,7 @@ class AddToCartRequest extends FormRequest
         return [
             'product_id' => 'required|exists:produk,id',
             'ukuran'     => 'required|string|in:S,M,L,XL',
+            'jenis_lengan' => 'nullable|string|max:24',
             'qty'        => 'nullable|integer|min:1|max:99',
         ];
     }

@@ -12,6 +12,7 @@ class WarehouseStock extends Model
     protected $fillable = [
         'produk_id',
         'ukuran',
+        'jenis_lengan',
         'stok',
         'updated_by',
     ];

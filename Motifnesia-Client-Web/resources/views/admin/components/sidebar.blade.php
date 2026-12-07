@@ -1,93 +1,54 @@
-<aside :class="sidebarOpen ? 'w-64' : 'w-20'" class="admin-sidebar h-screen border-r transition-all duration-300 flex flex-col relative z-30 shrink-0">
+<aside :class="sidebarOpen ? 'w-64' : 'w-20'" class="admin-sidebar h-screen border-r transition-colors flex flex-col relative z-30 shrink-0">
     <div class="h-20 flex items-center justify-center border-b admin-sidebar-border px-4">
-        <h1 class="text-amber-500 font-bold text-2xl font-['Plus_Jakarta_Sans'] whitespace-nowrap overflow-hidden transition-opacity duration-300" x-show="sidebarOpen" style="display:none;">
+        <h1 class="text-amber-500 font-bold text-2xl font-['Plus_Jakarta_Sans'] whitespace-nowrap overflow-hidden" x-show="sidebarOpen" style="display:none;">
             M <span class="admin-sidebar-title text-lg ml-1">- Motifnesia</span>
         </h1>
-        <h1 class="text-amber-500 font-bold text-2xl font-['Plus_Jakarta_Sans'] transition-opacity duration-300" x-show="!sidebarOpen" style="display:none;">
+        <h1 class="text-amber-500 font-bold text-2xl font-['Plus_Jakarta_Sans']" x-show="!sidebarOpen" style="display:none;">
             M
         </h1>
     </div>
 
     <div class="flex-1 overflow-y-auto py-6 px-3 flex flex-col gap-2 custom-scrollbar">
         @php
-            $allMenus = [
-                ['page' => 'productManagement', 'icon' => 'ri-store-2-line', 'label' => 'Manajemen Produk', 'url' => route('admin.product.management.index')],
-                ['page' => 'suppliers', 'icon' => 'ri-building-4-line', 'label' => 'Supplier', 'url' => route('admin.suppliers.index')],
-                ['page' => 'stock-procurements', 'icon' => 'ri-clipboard-line', 'label' => 'Pengadaan Stok', 'url' => route('admin.stock-procurements.index')],
-                ['page' => 'warehouse', 'icon' => 'ri-archive-stack-line', 'label' => 'Gudang', 'url' => route('admin.warehouse.index')],
-                ['page' => 'stock-opname', 'icon' => 'ri-file-list-3-line', 'label' => 'Stock Opname', 'url' => route('admin.stock-opname.index')],
-                ['page' => 'productReviews', 'icon' => 'ri-star-line', 'label' => 'Ulasan Produk', 'url' => route('admin.reviews.index')],
-                ['page' => 'orderStatus', 'icon' => 'ri-truck-line', 'label' => 'Status Pengiriman', 'url' => route('admin.orders.status')],
-                ['page' => 'returns', 'icon' => 'ri-arrow-go-back-line', 'label' => 'Kelola Retur', 'url' => route('admin.returns.index')],
-                ['page' => 'salesReport', 'icon' => 'ri-bar-chart-line', 'label' => 'Laporan Penjualan', 'url' => route('admin.reports.sales')],
-                ['page' => 'customers', 'icon' => 'ri-group-line', 'label' => 'Daftar Pelanggan', 'url' => route('admin.customers.index')],
-                ['page' => 'memberships', 'icon' => 'ri-vip-crown-line', 'label' => 'Daftar Member', 'url' => route('admin.memberships.index')],
-                ['page' => 'membership-rewards', 'icon' => 'ri-gift-line', 'label' => 'Reward Membership', 'url' => route('admin.membership-rewards.index')],
-                ['page' => 'membership-broadcast', 'icon' => 'ri-megaphone-line', 'label' => 'Broadcast Member', 'url' => route('admin.membership-broadcast.index')],
-                ['page' => 'chat', 'icon' => 'ri-chat-3-line', 'label' => 'Live Chat Support', 'url' => route('admin.chat.index')],
-                ['page' => 'notifications', 'icon' => 'ri-notification-3-line', 'label' => 'Notifikasi Sistem', 'url' => route('admin.notifications.index')],
-                ['page' => 'kontenStatis', 'icon' => 'ri-pages-line', 'label' => 'Kelola Konten Statis', 'url' => route('admin.konten.index')],
+            $menus = [
+                ['admin.orders.status', 'admin.orders.status', 'ri-truck-line', 'Pesanan', 'is-kasir'],
+                ['admin.returns.index', 'admin.returns.*', 'ri-arrow-go-back-line', 'Retur', 'is-kasir'],
+                ['admin.customers.index', 'admin.customers.*', 'ri-group-line', 'Pelanggan', 'is-kasir'],
+                ['admin.reviews.index', 'admin.reviews.*', 'ri-star-line', 'Ulasan Produk', 'is-kasir'],
+                ['admin.memberships.index', ['admin.memberships.*', 'admin.membership-rewards.*'], 'ri-vip-crown-line', 'Membership', 'is-kasir'],
+                ['admin.konten.index', ['admin.konten.*', 'admin.membership-broadcast.*'], 'ri-megaphone-line', 'Promosi', 'is-kasir'],
+                ['admin.chat.index', 'admin.chat.*', 'ri-chat-3-line', 'Live Chat', 'is-kasir'],
+                ['admin.product.management.index', ['admin.product.management.*', 'admin.products.*', 'admin.daftar-produk'], 'ri-store-2-line', 'Produk', 'is-gudang'],
+                ['admin.packing.index', 'admin.packing.*', 'ri-box-3-line', 'Pengemasan & Pengiriman', 'is-gudang'],
+                ['admin.stock-procurements.index', 'admin.stock-procurements.*', 'ri-clipboard-line', 'Pengadaan', 'is-gudang'],
+                ['admin.warehouse.index', ['admin.warehouse.*', 'admin.stock-opname.*'], 'ri-archive-stack-line', 'Persediaan', 'is-gudang'],
+                ['admin.return-inspections.index', 'admin.return-inspections.*', 'ri-search-eye-line', 'Pemeriksaan Retur', 'is-gudang'],
+                ['admin.warehouse-reports.index', 'admin.warehouse-reports.*', 'ri-bar-chart-line', 'Laporan Gudang', 'is-gudang'],
+                ['admin.payments.index', 'admin.payments.*', 'ri-bank-card-line', 'Pembayaran', 'is-finance'],
+                ['admin.refunds.index', 'admin.refunds.*', 'ri-refund-2-line', 'Pengembalian Dana', 'is-finance'],
+                ['admin.reports.sales', 'admin.reports.*', 'ri-bar-chart-line', 'Laporan Penjualan', 'is-finance'],
+                ['admin.notifications.index', 'admin.notifications.*', 'ri-notification-3-line', 'Notifikasi', null],
             ];
-
-            $menus = [];
-            foreach ($allMenus as $m) {
-                $allowed = true;
-                if ($m['page'] === 'productManagement') {
-                    $allowed = Gate::allows('is-kasir');
-                } elseif ($m['page'] === 'suppliers') {
-                    $allowed = Gate::allows('is-owner');
-                } elseif (in_array($m['page'], ['stock-procurements', 'warehouse', 'stock-opname'])) {
-                    $allowed = Gate::allows('is-gudang');
-                } elseif ($m['page'] === 'productReviews') {
-                    $allowed = Gate::allows('is-kasir');
-                } elseif ($m['page'] === 'returns') {
-                    $allowed = Gate::allows('is-kasir');
-                } elseif ($m['page'] === 'salesReport') {
-                    $allowed = Gate::allows('is-finance');
-                } elseif ($m['page'] === 'customers') {
-                    $allowed = Gate::allows('is-owner');
-                } elseif (in_array($m['page'], ['memberships', 'membership-rewards', 'membership-broadcast'])) {
-                    $allowed = Gate::allows('is-owner');
-                } elseif ($m['page'] === 'chat') {
-                    $allowed = Gate::allows('is-kasir');
-                } elseif ($m['page'] === 'kontenStatis') {
-                    $allowed = Gate::allows('is-owner');
-                }
-                
-                if ($allowed) {
-                    $menus[] = $m;
-                }
-            }
-            
-            $currentRoute = request()->route()->getName();
-            $detectedActivePage = $activePage ?? 'default';
-            if ($detectedActivePage === 'default') {
-                foreach($menus as $m) {
-                    if (strpos($currentRoute, str_replace('admin.', '', $m['url'])) !== false || request()->url() === $m['url']) {
-                        $detectedActivePage = $m['page'];
-                        break;
-                    }
-                }
-            }
         @endphp
 
-        @foreach($menus as $menu)
-            @php $isActive = ($detectedActivePage === $menu['page']); @endphp
-            <a href="{{ $menu['url'] }}" 
-               class="flex items-center gap-4 px-3 py-3 rounded-xl transition-all duration-200 group relative overflow-hidden admin-menu-link {{ $isActive ? 'admin-menu-active' : 'admin-menu-inactive' }}"
-               title="{{ $menu['label'] }}">
+        @foreach($menus as [$name, $activeRoutes, $icon, $label, $ability])
+            @continue($ability && Gate::denies($ability))
+            @php $isActive = request()->routeIs($activeRoutes); @endphp
+            <a href="{{ route($name) }}"
+               class="flex items-center gap-4 px-3 py-3 rounded-xl transition-colors group relative overflow-hidden admin-menu-link {{ $isActive ? 'admin-menu-active' : 'admin-menu-inactive' }}"
+               title="{{ $label }}">
                 @if($isActive)
                     <div class="absolute left-0 top-0 bottom-0 w-1 bg-amber-400 rounded-r-full"></div>
                 @endif
-                <i class="{{ $menu['icon'] }} text-xl shrink-0 z-10 transition-transform group-hover:scale-110 {{ $isActive ? 'text-amber-400' : '' }}"></i>
-                <span class="font-semibold text-sm whitespace-nowrap z-10" x-show="sidebarOpen" style="display:none;">{{ $menu['label'] }}</span>
+                <i class="{{ $icon }} text-xl shrink-0 z-10 {{ $isActive ? 'text-amber-400' : '' }}"></i>
+                <span class="font-semibold text-sm whitespace-nowrap z-10" x-show="sidebarOpen" style="display:none;">{{ $label }}</span>
             </a>
         @endforeach
     </div>
 
     <div class="p-4 border-t admin-sidebar-border">
-        <form method="POST" action="{{ route('auth.logout') }}" style="display:contents">@csrf<button type="submit" class="flex items-center gap-4 px-3 py-3 rounded-xl text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-all duration-200 group relative">
-            <i class="ri-logout-box-line text-xl shrink-0 group-hover:scale-110 transition-transform"></i>
+        <form method="POST" action="{{ route('auth.logout') }}" style="display:contents">@csrf<button type="submit" class="flex items-center gap-4 px-3 py-3 rounded-xl text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors group relative">
+            <i class="ri-logout-box-line text-xl shrink-0"></i>
             <span class="font-semibold text-sm whitespace-nowrap" x-show="sidebarOpen" style="display:none;">Logout</span>
         </button></form>
     </div>

@@ -15,20 +15,26 @@ class Brand extends StatelessWidget {
           child: Image.asset(_logo, width: 36, height: 36, fit: BoxFit.cover),
         ),
         const SizedBox(width: 9),
-        Text.rich(
-          TextSpan(
-            text: 'Motifnesia',
-            children: [
-              TextSpan(
-                text: '.',
-                style: TextStyle(color: Theme.of(context).colorScheme.primary),
-              ),
-            ],
-          ),
-          style: const TextStyle(
-            fontFamily: 'serif',
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
+        Flexible(
+          child: Text.rich(
+            TextSpan(
+              text: 'Motifnesia',
+              children: [
+                TextSpan(
+                  text: '.',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: 'serif',
+              fontSize: 25,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ],

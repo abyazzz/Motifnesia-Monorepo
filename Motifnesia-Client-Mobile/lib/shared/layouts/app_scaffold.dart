@@ -15,12 +15,37 @@ class AppScaffold extends StatelessWidget {
   String get path => arguments.uri.path;
   VoidCallback get toggleTheme => arguments.toggleTheme;
 
+  List<(String, String)> get _sectionLinks => switch (path) {
+    '/admin/memberships' => _membershipLinks,
+    final value when value.startsWith('/admin/membership-rewards') =>
+      _membershipLinks,
+    '/admin/konten' || '/admin/membership-broadcast' => const [
+      ('Konten', '/admin/konten'),
+      ('Broadcast', '/admin/membership-broadcast'),
+    ],
+    '/admin/warehouse' || '/admin/stock-opname' => const [
+      ('Stok & Mutasi', '/admin/warehouse'),
+      ('Stock Opname', '/admin/stock-opname'),
+    ],
+    '/admin/warehouse-reports' => const [
+      ('Persediaan', '/admin/warehouse-reports'),
+      ('Pengadaan', '/admin/warehouse-reports?tab=procurements'),
+    ],
+    _ => const [],
+  };
+
+  static const _membershipLinks = [
+    ('Program, Member & Poin', '/admin/memberships'),
+    ('Reward', '/admin/membership-rewards'),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final guestOrCustomer = session.role.isEmpty || session.role == 'customer';
     final alertPath = session.role == 'admin'
         ? '/admin/notifications'
         : '/notifications';
+    final sectionLinks = _sectionLinks;
     return Scaffold(
       appBar: AppBar(
         leading: Navigator.of(context).canPop() ? const BackButton() : null,
@@ -44,8 +69,38 @@ class AppScaffold extends StatelessWidget {
       ),
       drawer: _drawer(context),
       bottomNavigationBar: guestOrCustomer ? _bottomBar(context) : null,
-      body: body,
+      body: sectionLinks.isEmpty
+          ? body
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final (label, target) in sectionLinks)
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: _isActiveSection(target),
+                          onSelected: (selected) {
+                            if (selected) replaceStack(context, target);
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(child: body),
+              ],
+            ),
     );
+  }
+
+  bool _isActiveSection(String target) {
+    final destination = Uri.parse(target);
+    return (path == destination.path ||
+            path.startsWith('${destination.path}/')) &&
+        arguments.uri.queryParameters['tab'] ==
+            destination.queryParameters['tab'];
   }
 
   Widget _bottomBar(BuildContext context) {
@@ -103,7 +158,9 @@ class AppScaffold extends StatelessWidget {
                 ListTile(
                   leading: Icon(screen.icon),
                   title: Text(screen.title),
-                  selected: screen.route == path,
+                  selected:
+                      screen.route == path ||
+                      (screen.route == _sectionLinks.firstOrNull?.$2),
                   onTap: () {
                     Navigator.pop(context);
                     if (screen.route != path)

@@ -1,8 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\MidtransNotificationController;
 use App\Http\Controllers\Api\WebAuthController;
 use App\Http\Middleware\WebApi;
 use Illuminate\Support\Facades\Route;
+
+Route::post('v1/payments/midtrans/notification', MidtransNotificationController::class)
+    ->name('v1.payments.midtrans.notification');
 
 Route::prefix('v1')->middleware(WebApi::class)->name('v1.')->group(function () {
     Route::get('viewer', [WebAuthController::class, 'viewer'])->name('viewer');

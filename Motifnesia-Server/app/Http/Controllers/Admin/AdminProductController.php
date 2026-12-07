@@ -7,7 +7,8 @@ use App\Models\Notification;
 use App\Models\Produk;
 use App\Models\User;
 use App\Services\ProductService;
-use App\Http\Requests\StoreProductRequest;
+use App\Support\ProductVariant;
+use App\Services\ProductPhotoService;
 use App\Http\Requests\UpdateProductRequest;
 use App\Support\WebApi\FrontendUrl;
 use Illuminate\Http\Request;
@@ -20,51 +21,42 @@ class AdminProductController extends Controller
     // =========================
     public function index()
     {
-        Gate::authorize('is-kasir');
+        Gate::authorize('is-gudang');
         return redirect(FrontendUrl::path('admin.product.management.index'));
     }
 
     // =========================
     // CREATE & STORE PRODUK (Form + Save)
     // =========================
-    public function createOrStore(Request $request, ProductService $productService)
+    public function createOrStore(Request $request, ProductService $productService, ProductPhotoService $photoService)
     {
-        Gate::authorize('is-owner');
+        Gate::authorize('is-gudang');
         // Jika POST request, proses penyimpanan produk
         if ($request->isMethod('post')) {
+            $validated = $request->validate([
+                'name' => 'required|string|max:255',
+                'description' => 'required|string',
+                'price' => 'required|numeric|min:0',
+                'category' => 'required|string',
+                'stock' => 'required_without:variant_stocks|nullable|integer|min:0',
+                'size_stocks' => 'nullable|array:S,M,L,XL',
+                'size_stocks.*' => 'nullable|integer|min:0',
+                'material' => 'required|string',
+                'process' => 'required|string',
+                'sku' => 'required|string|unique:produk,sku',
+                'tags' => 'required|string',
+                'ukuran' => 'nullable|string|max:50',
+                'jenis_lengan' => 'nullable|string|max:50',
+                'diskon_persen' => 'required|integer|min:0|max:100',
+                'notify_members' => 'nullable|boolean',
+                'filosofi_motif' => 'nullable|string',
+            ] + ProductService::variantStockRules() + ProductPhotoService::rules(creating: true));
+
             try {
-                // Validasi menggunakan StoreProductRequest rules
-                $validated = $request->validate([
-                    'name' => 'required|string|max:255',
-                    'description' => 'required|string',
-                    'price' => 'required|numeric|min:0',
-                    'category' => 'required|string',
-                    'stock' => 'required|integer|min:0',
-                    'size_stocks' => 'nullable|array',
-                    'size_stocks.*' => 'nullable|integer|min:0',
-                    'material' => 'required|string',
-                    'process' => 'required|string',
-                    'sku' => 'required|string|unique:produk,sku',
-                    'tags' => 'required|string',
-                    'ukuran' => 'required|string',
-                    'jenis_lengan' => 'required|string',
-                    'diskon_persen' => 'required|integer|min:0|max:100',
-                    'image' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048',
-                    'notify_members' => 'nullable|boolean',
-                    'filosofi_motif' => 'nullable|string',
-                ]);
-            
-                $gambarPath = null;
-                if ($request->hasFile('image')) {
-                    $gambarPath = $productService->uploadProductImage($request->file('image'));
-                }
-
-                // Prepare product data dengan kalkulasi diskon
-                $productData = $productService->prepareProductData($validated, $gambarPath);
-
-                // Simpan ke DB
-                $produk = Produk::create(attributes: $productData);
-                $productService->syncSizeStocks($produk, $productService->normalizeSizeStocks($validated));
+                $produk = $photoService->save(new Produk, $validated, function (Produk $product) use ($validated, $productService) {
+                    $product->fill($productService->prepareProductData($validated))->save();
+                    $productService->initializeVariantStocks($product, $productService->normalizeVariantStocks($validated));
+                });
 
                 if ($request->boolean('notify_members')) {
                     $notifiedCount = $this->notifyMembersAboutProduct($produk, 'new');
@@ -79,7 +71,7 @@ class AdminProductController extends Controller
                 \Log::error('Error creating product: ' . $e->getMessage());
                 return redirect()->back()
                     ->withInput()
-                    ->with('error', 'Gagal menambahkan produk: ' . $e->getMessage());
+                    ->with('error', 'Gagal menambahkan produk. Coba lagi.');
             }
         }
 
@@ -92,8 +84,6 @@ class AdminProductController extends Controller
             'sku' => '',
             'category' => '',
             'tags' => '',
-            'ukuran' => '',
-            'jenis_lengan' => '',
             'stock' => '',
             'description' => '',
             'filosofi_motif' => '',
@@ -103,6 +93,8 @@ class AdminProductController extends Controller
         return $this->page('admin.pages.addProduct', [
             'product' => $product,
             'formTitle' => 'Tambah Produk',
+            'sleeves' => ProductVariant::SLEEVES,
+            'sizes' => ProductVariant::SIZES,
             'activePage' => 'products-create'
         ]);
     }
@@ -112,13 +104,15 @@ class AdminProductController extends Controller
     // =========================
     public function manage()
     {
-        Gate::authorize('is-kasir');
-        $products = Produk::with('sizeStocks')
+        Gate::authorize('is-gudang');
+        $products = Produk::with(['sizeStocks', 'photos'])
             ->where('is_active', true)
             ->orderBy('id', 'desc')
             ->get();
         return $this->page('admin.pages.productManagement', [
             'products' => $products,
+            'sleeves' => ProductVariant::SLEEVES,
+            'sizes' => ProductVariant::SIZES,
             'activePage' => 'product-management'
         ]);
     }
@@ -126,53 +120,43 @@ class AdminProductController extends Controller
     // =========================
     // UPDATE PRODUK (MODAL)
     // =========================
-    public function update(UpdateProductRequest $request, $id, ProductService $productService)
+    public function update(UpdateProductRequest $request, $id, ProductService $productService, ProductPhotoService $photoService)
     {
-        Gate::authorize('is-owner');
+        Gate::authorize('is-gudang');
         $produk = Produk::findOrFail($id);
         $data = $request->validated();
 
-        // Handle image upload
-        if ($request->hasFile('image')) {
-            // Hapus gambar lama
-            if ($produk->gambar) {
-                $productService->deleteProductImage($produk->gambar);
+        $produk = $photoService->save($produk, $data, function (Produk $produk) use ($data, $productService) {
+            $productService->validateStockUnchanged($produk, $data);
+
+            // Update fields yang diinput
+            if (isset($data['name'])) $produk->nama_produk = $data['name'];
+            if (array_key_exists('description', $data)) $produk->deskripsi = $data['description'];
+            if (isset($data['price'])) $produk->harga = $data['price'];
+            if (isset($data['category'])) {
+                $produk->kategori = $data['category'];
+                $produk->gender = $productService->normalizeGenderCategory($data['category']);
             }
-            
-            // Upload gambar baru
-            $produk->gambar = $productService->uploadProductImage($request->file('image'));
-        }
+            if (isset($data['material'])) $produk->material = $data['material'];
+            if (isset($data['process'])) $produk->proses = $data['process'];
+            if (isset($data['sku'])) $produk->sku = $data['sku'];
+            if (isset($data['tags'])) $produk->tags = $data['tags'];
+            if (array_key_exists('filosofi_motif', $data)) $produk->filosofi_motif = $data['filosofi_motif'];
 
-        // Update fields yang diinput
-        if (isset($data['name'])) $produk->nama_produk = $data['name'];
-        if (isset($data['description'])) $produk->deskripsi = $data['description'];
-        if (isset($data['price'])) $produk->harga = $data['price'];
-        if (isset($data['category'])) {
-            $produk->kategori = $data['category'];
-            $produk->gender = $productService->normalizeGenderCategory($data['category']);
-        }
-        if (isset($data['stock'])) $produk->stok = $data['stock'];
-        if (isset($data['material'])) $produk->material = $data['material'];
-        if (isset($data['process'])) $produk->proses = $data['process'];
-        if (isset($data['sku'])) $produk->sku = $data['sku'];
-        if (isset($data['tags'])) $produk->tags = $data['tags'];
-        if (isset($data['ukuran'])) $produk->ukuran = $data['ukuran'];
-        if (isset($data['jenis_lengan'])) $produk->jenis_lengan = $data['jenis_lengan'];
-        if (array_key_exists('filosofi_motif', $data)) $produk->filosofi_motif = $data['filosofi_motif'];
-        
-        // Update diskon dan kalkulasi harga_diskon
-        if (isset($data['diskon_persen'])) {
-            $produk->diskon_persen = $data['diskon_persen'];
-        }
-        
-        // Kalkulasi ulang harga_diskon menggunakan service
-        $produk->harga_diskon = $productService->calculateDiscountedPrice(
-            (float) $produk->harga, 
-            (int) ($produk->diskon_persen ?? 0)
-        );
+            // Update diskon dan kalkulasi harga_diskon
+            if (isset($data['diskon_persen'])) {
+                $produk->diskon_persen = $data['diskon_persen'];
+            }
 
-        $produk->save();
-        $productService->syncSizeStocks($produk, $productService->normalizeSizeStocks($data + ['stock' => $produk->stok]));
+            // Kalkulasi ulang harga_diskon menggunakan service
+            $produk->harga_diskon = $productService->calculateDiscountedPrice(
+                (float) $produk->harga,
+                (int) ($produk->diskon_persen ?? 0)
+            );
+
+            $produk->save();
+            $productService->updateVariantSkus($produk);
+        });
 
         $message = 'Produk berhasil diupdate!';
 
@@ -190,9 +174,9 @@ class AdminProductController extends Controller
     // =========================
     // HAPUS PRODUK
     // =========================
-    public function destroy($id, ProductService $productService)
+    public function destroy($id)
     {
-        Gate::authorize('is-owner');
+        Gate::authorize('is-gudang');
         $produk = Produk::findOrFail($id);
 
         $produk->update([

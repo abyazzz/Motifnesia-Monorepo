@@ -51,7 +51,7 @@
 
             <div class="divide-y divide-white/5">
                 @forelse($product['reviews'] as $review)
-                    <div class="p-6 hover:bg-white/5 transition-colors duration-150">
+                    <div class="p-6 hover:bg-white/5 transition-colors">
                         <div class="flex items-start gap-4">
                             {{-- Avatar --}}
                             <div class="w-12 h-12 bg-gradient-to-br from-amber-500 to-orange-500 rounded-full flex items-center justify-center text-white font-semibold text-lg shadow-md flex-shrink-0">
@@ -105,7 +105,7 @@
                                         @endforeach
                                     </select>
                                     <input type="text" name="moderation_note" value="{{ $review['moderation_note'] ?? '' }}" placeholder="Catatan admin opsional" class="px-3 py-2 border border-white/10 rounded-lg text-sm bg-slate-900 text-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                                    <button type="submit" class="btn-magnetic px-5 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-sm font-bold shadow-md hover:shadow-lg transition-all">Simpan</button>
+                                    <button type="submit" class=" px-5 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-sm font-bold shadow-md transition-colors">Simpan</button>
                                 </form>
                             </div>
                         </div>

@@ -14,6 +14,7 @@ class OrderItem extends Model
         'produk_id',
         'nama_produk',
         'ukuran',
+        'jenis_lengan',
         'qty',
         'harga',
         'subtotal',

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\StockMovement;
 use App\Models\StockProcurement;
 use App\Services\StockInventoryService;
+use App\Support\ProductVariant;
 use Illuminate\Support\Facades\Gate;
 
 class WarehouseController extends Controller
@@ -36,6 +37,7 @@ class WarehouseController extends Controller
             'readyProcurements' => $readyProcurements,
             'movements' => $movements,
             'sizes' => StockInventoryService::SIZES,
+            'sleeves' => ProductVariant::SLEEVES,
             'activePage' => 'warehouse',
         ]);
     }

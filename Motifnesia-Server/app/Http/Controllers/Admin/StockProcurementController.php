@@ -5,25 +5,33 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Produk;
 use App\Models\StockProcurement;
-use App\Models\Supplier;
+use App\Services\AuditLogService;
+use App\Services\PurchaseOrderPdf;
 use App\Services\StockInventoryService;
+use App\Support\ProductVariant;
 use App\Support\WebApi\FrontendUrl;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class StockProcurementController extends Controller
 {
+    private const QUANTITY_FIELDS = ['qty_s', 'qty_m', 'qty_l', 'qty_xl'];
+
     public function index(Request $request)
     {
         Gate::authorize('is-gudang');
 
-        $status = $request->get('status', 'all');
+        $status = $request->query('status', 'all');
+        $status = is_string($status) && isset(StockProcurement::statusLabels()[$status]) ? $status : 'all';
 
-        $query = StockProcurement::with(['supplier', 'creator', 'items'])
-            ->latest();
+        $query = StockProcurement::withSum('items', 'total_qty')
+            ->latest()->orderByDesc('id');
 
-        if ($status !== 'all' && array_key_exists($status, StockProcurement::statusLabels())) {
+        if ($status !== 'all') {
             $query->where('status', $status);
         }
 
@@ -36,6 +44,7 @@ class StockProcurementController extends Controller
         return $this->page('admin.pages.stockProcurements.index', [
             'procurements' => $procurements,
             'statusLabels' => StockProcurement::statusLabels(),
+            'manualStatuses' => StockProcurement::manualStatusLabels(),
             'currentStatus' => $status,
             'stats' => $stats,
             'activePage' => 'stock-procurements',
@@ -46,16 +55,15 @@ class StockProcurementController extends Controller
     {
         Gate::authorize('is-gudang');
 
-        $suppliers = Supplier::where('status', 'active')->orderBy('name')->get();
         $products = Produk::with('sizeStocks')
             ->where('is_active', true)
             ->orderBy('nama_produk')
             ->get();
 
         return $this->page('admin.pages.stockProcurements.create', [
-            'suppliers' => $suppliers,
             'products' => $products,
             'sizes' => StockInventoryService::SIZES,
+            'sleeves' => ProductVariant::SLEEVES,
             'activePage' => 'stock-procurements',
         ]);
     }
@@ -65,47 +73,59 @@ class StockProcurementController extends Controller
         Gate::authorize('is-gudang');
 
         $validated = $request->validate([
-            'supplier_id' => 'required|exists:suppliers,id',
             'note' => 'nullable|string|max:1000',
             'items' => 'required|array',
-            'items.*.qty_s' => 'nullable|integer|min:0',
-            'items.*.qty_m' => 'nullable|integer|min:0',
-            'items.*.qty_l' => 'nullable|integer|min:0',
-            'items.*.qty_xl' => 'nullable|integer|min:0',
+            'items.*' => 'array:pendek,panjang,qty_s,qty_m,qty_l,qty_xl',
+            'items.*.pendek' => 'array:qty_s,qty_m,qty_l,qty_xl',
+            'items.*.panjang' => 'array:qty_s,qty_m,qty_l,qty_xl',
+            ...array_fill_keys(array_map(fn ($field) => 'items.*.'.$field, self::QUANTITY_FIELDS), 'nullable|integer|min:0|max:1000000'),
+            'items.*.pendek.*' => 'nullable|integer|min:0|max:1000000',
+            'items.*.panjang.*' => 'nullable|integer|min:0|max:1000000',
         ]);
 
         $items = $this->normalizeItems($validated['items']);
 
         if (empty($items)) {
-            return back()->withInput()
-                ->with('error', 'Minimal isi satu produk dan satu ukuran dengan qty lebih dari 0.');
+            throw ValidationException::withMessages([
+                'items' => 'Isi jumlah minimal satu varian produk.',
+            ]);
         }
 
         $procurement = DB::transaction(function () use ($validated, $items) {
+            $products = Produk::with('warehouseStocks')->whereIn('id', array_keys($items))
+                ->where('is_active', true)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            if ($products->count() !== count($items)) {
+                throw ValidationException::withMessages(['items' => 'Salah satu produk pengadaan sudah tidak aktif. Periksa kembali pilihan produk.']);
+            }
+
             $procurement = StockProcurement::create([
                 'procurement_number' => $this->generateProcurementNumber(),
-                'supplier_id' => $validated['supplier_id'],
                 'created_by' => auth()->id(),
                 'status' => StockProcurement::STATUS_PENDING,
                 'note' => $validated['note'] ?? null,
             ]);
 
-            foreach ($items as $item) {
-                $procurement->items()->create($item);
+            foreach ($items as $id => $variants) {
+                foreach ($variants as $sleeve => $qty) {
+                    $procurement->items()->create($qty + [
+                        'produk_id' => $id,
+                        'jenis_lengan' => $sleeve ?: $this->legacySleeve($products->get($id)),
+                    ]);
+                }
             }
 
             return $procurement;
         });
 
         return redirect(FrontendUrl::path('admin.stock-procurements.show', $procurement))
-            ->with('success', 'Pengadaan stok berhasil dibuat dan siap diproses supplier.');
+            ->with('success', 'Pengadaan berhasil dibuat.');
     }
 
     public function show(StockProcurement $stockProcurement)
     {
         Gate::authorize('is-gudang');
 
-        $stockProcurement->load(['supplier.user', 'creator', 'confirmer', 'applier', 'items.produk.sizeStocks']);
+        $stockProcurement->load('items.produk');
 
         return $this->page('admin.pages.stockProcurements.show', [
             'procurement' => $stockProcurement,
@@ -115,21 +135,62 @@ class StockProcurementController extends Controller
         ]);
     }
 
+    public function download(Request $request, StockProcurement $stockProcurement, PurchaseOrderPdf $pdf)
+    {
+        Gate::authorize('is-gudang');
+
+        $disposition = $request->boolean('preview') ? 'inline' : 'attachment';
+
+        return response($pdf->render($stockProcurement->load('items.produk')), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => $disposition.'; filename="purchase-order-'.$stockProcurement->id.'.pdf"',
+            'Cache-Control' => 'no-store, private',
+        ]);
+    }
+
+    public function updateStatus(Request $request, StockProcurement $stockProcurement)
+    {
+        Gate::authorize('is-gudang');
+
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(array_keys(StockProcurement::manualStatusLabels()))],
+        ]);
+
+        return $this->transition($stockProcurement, $validated['status']);
+    }
+
     public function confirmArrived(StockProcurement $stockProcurement)
     {
         Gate::authorize('is-gudang');
 
-        if (! in_array($stockProcurement->status, [StockProcurement::STATUS_APPROVED, StockProcurement::STATUS_IN_DELIVERY], true)) {
-            return back()->with('error', 'Barang hanya bisa dikonfirmasi sampai setelah disetujui atau sedang diantar supplier.');
-        }
+        return $this->transition($stockProcurement, StockProcurement::STATUS_ARRIVED);
+    }
 
-        $stockProcurement->update([
-            'status' => StockProcurement::STATUS_ARRIVED,
-            'confirmed_by' => auth()->id(),
-            'arrived_at' => now(),
-        ]);
+    private function transition(StockProcurement $procurement, string $status)
+    {
+        DB::transaction(function () use ($procurement, $status) {
+            $current = StockProcurement::whereKey($procurement->id)->lockForUpdate()->firstOrFail();
+            $stages = array_flip(array_keys(StockProcurement::manualStatusLabels()));
+            if ($current->stock_applied_at || ! isset($stages[$current->status]) || $stages[$status] < $stages[$current->status]) {
+                throw ValidationException::withMessages(['status' => 'Status pengadaan ini tidak dapat dimundurkan atau diubah setelah stok diterapkan.']);
+            }
+            if ($status === $current->status) {
+                return;
+            }
 
-        return back()->with('success', 'Barang pengadaan dikonfirmasi sudah sampai. Admin gudang dapat menerapkan stok.');
+            $previous = $current->status;
+            $current->update(['status' => $status] + match ($status) {
+                StockProcurement::STATUS_APPROVED => ['approved_at' => now()],
+                StockProcurement::STATUS_IN_DELIVERY => ['in_delivery_at' => now()],
+                StockProcurement::STATUS_ARRIVED => ['arrived_at' => now(), 'confirmed_by' => auth()->id()],
+            });
+
+            AuditLogService::log('update_procurement_status', $current, null, [
+                'from' => $previous, 'to' => $status,
+            ]);
+        });
+
+        return back()->with('success', 'Status pengadaan diperbarui.');
     }
 
     public function applyStock(StockProcurement $stockProcurement, StockInventoryService $stockInventoryService)
@@ -137,66 +198,52 @@ class StockProcurementController extends Controller
         Gate::authorize('is-gudang');
 
         try {
-            $stockInventoryService->applyProcurement($stockProcurement);
-        } catch (\RuntimeException $exception) {
-            return back()->with('error', $exception->getMessage());
+            $applied = $stockInventoryService->applyProcurement($stockProcurement);
+        } catch (\DomainException $exception) {
+            throw ValidationException::withMessages(['status' => $exception->getMessage()]);
         }
 
-        return redirect(FrontendUrl::path('admin.stock-procurements.show', $stockProcurement))
-            ->with('success', 'Stok gudang dan stok sistem berhasil diterapkan.');
+        return redirect(FrontendUrl::path('admin.stock-procurements.index'))
+            ->with('success', $applied ? 'Pengadaan berhasil diterapkan ke stok gudang.' : 'Pengadaan ini sudah diterapkan ke stok gudang.');
     }
 
     private function normalizeItems(array $rawItems): array
     {
-        $productIds = collect(array_keys($rawItems))
-            ->filter(fn ($id) => is_numeric($id))
-            ->map(fn ($id) => (int) $id)
-            ->values();
-
-        $products = Produk::whereIn('id', $productIds)
-            ->where('is_active', true)
-            ->pluck('id')
-            ->all();
-
-        $validProductIds = array_flip($products);
         $items = [];
-
-        foreach ($rawItems as $productId => $row) {
-            $productId = (int) $productId;
-
-            if (! isset($validProductIds[$productId])) {
-                continue;
+        foreach ($rawItems as $id => $row) {
+            if (! ctype_digit((string) $id) || (string) (int) $id !== (string) $id) {
+                throw ValidationException::withMessages(['items' => 'Produk pengadaan tidak valid.']);
             }
 
-            $qtyS = max(0, (int) ($row['qty_s'] ?? 0));
-            $qtyM = max(0, (int) ($row['qty_m'] ?? 0));
-            $qtyL = max(0, (int) ($row['qty_l'] ?? 0));
-            $qtyXl = max(0, (int) ($row['qty_xl'] ?? 0));
-            $total = $qtyS + $qtyM + $qtyL + $qtyXl;
-
-            if ($total <= 0) {
-                continue;
+            $variants = array_intersect_key($row, ProductVariant::SLEEVES);
+            if ($variants && array_intersect_key($row, array_flip(self::QUANTITY_FIELDS))) {
+                throw ValidationException::withMessages(['items' => 'Isi jumlah pengadaan berdasarkan jenis lengan dan ukuran.']);
             }
-
-            $items[] = [
-                'produk_id' => $productId,
-                'qty_s' => $qtyS,
-                'qty_m' => $qtyM,
-                'qty_l' => $qtyL,
-                'qty_xl' => $qtyXl,
-                'total_qty' => $total,
-            ];
+            foreach ($variants ?: ['' => $row] as $sleeve => $values) {
+                $qty = array_map('intval', $values + array_fill_keys(self::QUANTITY_FIELDS, 0));
+                $total = array_sum($qty);
+                if ($total > 0) {
+                    $items[(int) $id][$sleeve] = $qty + ['total_qty' => $total];
+                }
+            }
         }
 
         return $items;
     }
 
+    private function legacySleeve(Produk $product): string
+    {
+        $sleeves = $product->sizeStocks->pluck('jenis_lengan')
+            ->merge($product->warehouseStocks->pluck('jenis_lengan'))->unique();
+        if ($sleeves->count() > 1) {
+            throw ValidationException::withMessages(['items' => 'Pilih jenis lengan untuk '.$product->nama_produk.'.']);
+        }
+
+        return $sleeves->first() ?? ProductVariant::sleeve($product->jenis_lengan) ?? 'pendek';
+    }
+
     private function generateProcurementNumber(): string
     {
-        do {
-            $number = 'PGD-' . now()->format('Ymd-His') . '-' . random_int(100, 999);
-        } while (StockProcurement::where('procurement_number', $number)->exists());
-
-        return $number;
+        return 'PGD-'.now()->format('Ymd').'-'.Str::upper(Str::random(10));
     }
 }

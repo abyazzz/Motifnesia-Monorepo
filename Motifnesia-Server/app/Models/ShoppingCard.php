@@ -10,7 +10,7 @@ class ShoppingCard extends Model
     use HasFactory;
     protected $table = 'shopping_card';
     protected $fillable = [
-        'user_id', 'product_id', 'ukuran', 'qty',
+        'user_id', 'product_id', 'ukuran', 'jenis_lengan', 'qty',
     ];
 
     public function user()

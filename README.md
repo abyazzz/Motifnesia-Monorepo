@@ -1,13 +1,13 @@
 # Motifnesia Monorepo
 
-Motifnesia adalah platform penjualan batik dengan katalog, checkout, pembayaran, membership, dan dukungan pelanggan. Admin mengelola pesanan, stok, retur, dan laporan. Supplier memakai portal pengadaan untuk menyetujui pengadaan dan memperbarui status pengiriman.
+Motifnesia adalah platform penjualan batik dengan katalog, checkout, pembayaran, membership, dan dukungan pelanggan. Admin mengelola pesanan, stok, retur, dan laporan. Admin Gudang mengunduh PO PDF dan mencatat status pengadaan berdasarkan komunikasi eksternal.
 
 ## Aplikasi
 
 | Folder | Peran | Alamat lokal | Dokumentasi |
 | --- | --- | --- | --- |
 | `Motifnesia-Server/` | Backend Laravel 12 untuk API, autentikasi Sanctum, aturan bisnis, database, dan media | `http://127.0.0.1:8000` | [Server](Motifnesia-Server/README.md) · [API v1](Motifnesia-Server/API-V1.md) |
-| `Motifnesia-Client-Web/` | Storefront, panel admin, dan portal supplier dengan Laravel 12, Blade, dan Vite | `http://127.0.0.1:8001` | [Client Web](Motifnesia-Client-Web/README.md) |
+| `Motifnesia-Client-Web/` | Storefront dan panel admin dengan Laravel 12, Blade, dan Vite | `http://127.0.0.1:8001` | [Client Web](Motifnesia-Client-Web/README.md) |
 | `Motifnesia-Client-Mobile/` | Client Flutter untuk Android dan iOS, dengan mode web untuk pengujian | `http://127.0.0.1:8002` | [Client Mobile](Motifnesia-Client-Mobile/README.md) |
 
 Kedua client berkomunikasi dengan Motifnesia Server melalui `/api/v1`. Data transaksi, validasi, dan hak akses dikelola di server.
@@ -55,11 +55,15 @@ php artisan migrate
 php artisan storage:link
 ```
 
+Untuk memperbarui instalasi Server yang sudah ada ke tahap 2, jalankan `composer install` lalu `php artisan migrate`. Migrasi memindahkan stok lama ke saldo per ukuran. [Skema stok](project-docs/01-SERVER/design/DATABASE-DESIGN/SCHEMA-CURRENT.md#product_size_stocks)
+
 Untuk mengisi data contoh dan referensi transaksi pada database pengembangan baru, jalankan `php artisan db:seed` setelah migrasi. Mulai server dengan perintah berikut, lalu buka `http://127.0.0.1:8000/up` untuk memeriksa statusnya.
 
 ```bash
 php artisan serve --host=127.0.0.1 --port=8000
 ```
+
+Jalankan `php artisan schedule:work` dari folder Server di terminal terpisah agar stok pesanan yang kedaluwarsa dikembalikan setiap menit. Jika memakai `composer dev`, scheduler ikut dijalankan.
 
 ### 2. Motifnesia Client Web
 
@@ -74,6 +78,8 @@ php artisan serve --host=127.0.0.1 --port=8001
 ```
 
 Buka `http://127.0.0.1:8001`. Konfigurasi contoh sudah mengarahkan `MOTIFNESIA_API_URL` dan `MOTIFNESIA_MEDIA_URL` ke server lokal.
+
+Form produk menerima hingga lima foto dengan batas 2 MB per foto. Setel `upload_max_filesize` minimal `2M` dan `post_max_size` minimal `12M` di konfigurasi PHP yang dipakai oleh Server dan Client Web agar lima foto ukuran penuh bisa dikirim sekaligus.
 
 ### 3. Motifnesia Client Mobile di browser
 

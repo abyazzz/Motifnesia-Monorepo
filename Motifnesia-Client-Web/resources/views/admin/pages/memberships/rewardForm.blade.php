@@ -11,7 +11,7 @@
             </h2>
             <p class="text-slate-400 text-sm mt-1">Atur poin dan jenis diskon untuk voucher member.</p>
         </div>
-        <a href="{{ route('admin.membership-rewards.index') }}" class="px-4 py-2 rounded-xl bg-white/5 text-slate-300 hover:bg-white/10 transition-all text-sm font-bold">
+        <a href="{{ route('admin.membership-rewards.index') }}" class="px-4 py-2 rounded-xl bg-white/5 text-slate-300 hover:bg-white/10 transition-colors text-sm font-bold">
             Kembali
         </a>
     </div>
@@ -71,7 +71,7 @@
         </label>
 
         <div class="pt-4 border-t border-white/10 flex justify-end">
-            <button type="submit" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition-all">
+            <button type="submit" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition-colors">
                 <i class="ri-save-line"></i> Simpan Reward
             </button>
         </div>

@@ -4,103 +4,124 @@
 
 @section('content')
 @php
-    $badgeClasses = [
-        'pending' => 'bg-amber-500/10 text-amber-300 border-amber-500/20',
-        'approved' => 'bg-blue-500/10 text-blue-300 border-blue-500/20',
-        'in_delivery' => 'bg-cyan-500/10 text-cyan-300 border-cyan-500/20',
-        'arrived' => 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
-        'stock_applied' => 'bg-violet-500/10 text-violet-300 border-violet-500/20',
-    ];
+    $ranks = array_flip(array_keys($manualStatuses));
 @endphp
-
-<div class="space-y-6">
+<div class="space-y-5">
     @if(session('success'))
-        <div class="bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 p-4 rounded-xl font-semibold motion-pop">{{ session('success') }}</div>
-    @endif
-    @if(session('error'))
-        <div class="bg-red-500/10 border border-red-500/20 text-red-300 p-4 rounded-xl font-semibold motion-pop">{{ session('error') }}</div>
+        <div class="glass-card rounded-xl p-4 text-sm">
+            {{ session('success') }}
+        </div>
     @endif
 
-    <div class="glass-card rounded-3xl p-6 supply-tilt" data-aos="fade-up">
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div>
-                <p class="text-xs uppercase tracking-[0.18em] text-amber-300 font-bold">Procurement</p>
-                <h1 class="text-3xl font-extrabold text-white mt-1">Pengadaan Stok Supplier</h1>
-                <p class="text-sm text-slate-400 mt-2">Buat pengadaan, supplier menyetujui dan mengantar, lalu admin gudang menerapkan stok setelah barang sampai.</p>
-            </div>
-            <a href="{{ route('admin.stock-procurements.create') }}" class="btn-magnetic inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold transition-all">
-                <i class="ri-add-line"></i> Buat Pengadaan
-            </a>
+    @if(session('error') || $errors->any())
+        <div role="alert" class="bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-xl">
+            {{ session('error') ?: $errors->first() }}
         </div>
+    @endif
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-extrabold text-white">Daftar Pengadaan</h1>
+        <a href="{{ route('admin.stock-procurements.create') }}"
+            class="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-3 font-extrabold text-slate-950 transition-colors hover:bg-amber-400">
+            <i class="ri-add-line"></i> Buat Pengadaan
+        </a>
     </div>
 
-    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-        @foreach($statusLabels as $status => $label)
-            <a href="{{ route('admin.stock-procurements.index', ['status' => $status]) }}" class="glass-card rounded-2xl p-4 hover:-translate-y-1 transition-all {{ $currentStatus === $status ? 'border-amber-400/40' : '' }}" data-supply-animate>
-                <p class="text-xs text-slate-400 font-bold uppercase tracking-widest">{{ $label }}</p>
-                <p class="text-2xl font-extrabold text-white mt-2">{{ (int) ($stats[$status] ?? 0) }}</p>
-            </a>
-        @endforeach
-    </div>
-
-    <div class="glass-card rounded-3xl overflow-hidden supply-tilt" data-aos="fade-up">
-        <div class="p-5 border-b border-white/10 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-            <div class="flex flex-wrap gap-2">
-                <a href="{{ route('admin.stock-procurements.index', ['status' => 'all']) }}" class="px-4 py-2 rounded-xl text-sm font-bold transition-all {{ $currentStatus === 'all' ? 'bg-amber-500 text-slate-950' : 'bg-white/5 text-slate-300 hover:bg-white/10' }}">Semua</a>
-                @foreach($statusLabels as $status => $label)
-                    <a href="{{ route('admin.stock-procurements.index', ['status' => $status]) }}" class="px-4 py-2 rounded-xl text-sm font-bold transition-all {{ $currentStatus === $status ? 'bg-amber-500 text-slate-950' : 'bg-white/5 text-slate-300 hover:bg-white/10' }}">{{ $label }}</a>
-                @endforeach
-            </div>
-        </div>
-
+    <div class="glass-card overflow-hidden rounded-3xl">
         <div class="overflow-x-auto custom-scrollbar">
             <table class="w-full text-left text-sm text-slate-300">
-                <thead class="text-xs uppercase bg-slate-800/50 text-slate-400 border-b border-white/5">
+                <thead class="bg-slate-800/50 text-xs uppercase text-slate-400">
                     <tr>
-                        <th class="px-6 py-4 font-bold">No Pengadaan</th>
-                        <th class="px-6 py-4 font-bold">Supplier</th>
-                        <th class="px-6 py-4 font-bold">Total Qty</th>
-                        <th class="px-6 py-4 font-bold">Status</th>
-                        <th class="px-6 py-4 font-bold">Dibuat</th>
-                        <th class="px-6 py-4 text-right font-bold">Aksi</th>
+                        <th scope="col" class="px-5 py-4">No.</th>
+                        <th scope="col" class="px-5 py-4">Waktu Pengadaan</th>
+                        <th scope="col" class="px-5 py-4 text-right">Total Qty</th>
+                        <th scope="col" class="px-5 py-4">Status</th>
+                        <th scope="col" class="px-5 py-4">Aksi</th>
+                        <th scope="col" class="whitespace-nowrap px-5 py-4">Dokumen PO</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5">
                     @forelse($procurements as $procurement)
-                        <tr class="hover:bg-white/[0.03] transition-colors" data-supply-animate>
-                            <td class="px-6 py-4">
-                                <div class="font-extrabold text-white">{{ $procurement->procurement_number }}</div>
-                                <div class="text-xs text-slate-500">{{ $procurement->items->count() }} produk</div>
+                        @php
+                            $applied = $procurement->status === 'stock_applied' || $procurement->stock_applied_at;
+                            $current = $applied ? 'arrived' : $procurement->status;
+                        @endphp
+                        <tr>
+                            <td class="px-5 py-4">
+                                <a class="font-bold text-amber-500 hover:underline"
+                                    href="{{ route('admin.stock-procurements.show', $procurement->id) }}"
+                                    aria-label="Detail pengadaan {{ $procurement->id }}">{{ $procurement->id }}</a>
                             </td>
-                            <td class="px-6 py-4">{{ $procurement->supplier?->name ?? 'Supplier dihapus' }}</td>
-                            <td class="px-6 py-4 font-bold text-white">{{ $procurement->total_qty }} pcs</td>
-                            <td class="px-6 py-4">
-                                <span class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold {{ $badgeClasses[$procurement->status] ?? 'bg-slate-500/10 text-slate-300 border-slate-500/20' }}">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-current"></span> {{ $procurement->status_label }}
-                                </span>
+                            <td class="whitespace-nowrap px-5 py-4">
+                                <time datetime="{{ $procurement->created_at->toIso8601String() }}">
+                                    {{ $procurement->created_at->timezone('Asia/Jakarta')->format('H:i · d/m/Y') }} WIB
+                                </time>
                             </td>
-                            <td class="px-6 py-4">
-                                <div>{{ $procurement->created_at->format('d M Y') }}</div>
-                                <div class="text-xs text-slate-500">{{ $procurement->creator?->full_name ?: $procurement->creator?->name }}</div>
+                            <td class="whitespace-nowrap px-5 py-4 text-right font-bold">{{ $procurement->total_qty }} pcs</td>
+                            <td class="px-5 py-4">
+                                <form action="{{ route('admin.stock-procurements.status', $procurement->id) }}" method="POST">
+                                    @csrf
+                                    <select name="status" aria-label="Status pengadaan {{ $procurement->id }}"
+                                        data-procurement-status @disabled($applied)
+                                        class="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-sm text-white">
+                                        @foreach($manualStatuses as $status => $label)
+                                            <option value="{{ $status }}" @selected($status === $current)
+                                                @disabled($ranks[$status] < ($ranks[$current] ?? 0))>
+                                                {{ $label }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @unless($applied)
+                                        <noscript><button type="submit">Simpan Status</button></noscript>
+                                    @endunless
+                                </form>
                             </td>
-                            <td class="px-6 py-4 text-right">
-                                <a href="{{ route('admin.stock-procurements.show', $procurement->id) }}" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-amber-500 text-slate-200 hover:text-slate-950 border border-white/10 font-bold transition-all">
-                                    <i class="ri-eye-line"></i> Detail
-                                </a>
+                            <td class="whitespace-nowrap px-5 py-4">
+                                @if($applied)
+                                    <span class="font-semibold text-emerald-400">Sudah diterapkan</span>
+                                @else
+                                    <form action="{{ route('admin.stock-procurements.apply-stock', $procurement->id) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" @disabled($current !== 'arrived')
+                                            class="rounded-xl bg-amber-500 px-3 py-2 font-bold text-slate-950 hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40">
+                                            Terapkan ke Stok Gudang
+                                        </button>
+                                    </form>
+                                @endif
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-4">
+                                <div class="flex items-center gap-2">
+                                    <a href="{{ route('admin.stock-procurements.po', ['stockProcurement' => $procurement->id, 'preview' => 1]) }}"
+                                        target="_blank" rel="noopener"
+                                        aria-label="Review PDF pengadaan {{ $procurement->id }} (tab baru)"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 font-semibold text-slate-200 hover:bg-white/10">
+                                        <i class="ri-file-search-line" aria-hidden="true"></i> Review PDF
+                                    </a>
+                                    <a href="{{ route('admin.stock-procurements.po', $procurement->id) }}"
+                                        aria-label="Unduh PDF pengadaan {{ $procurement->id }}"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 font-semibold text-slate-200 hover:bg-white/10">
+                                        <i class="ri-download-2-line" aria-hidden="true"></i> Unduh PDF
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="6" class="px-6 py-16 text-center text-slate-500">Belum ada pengadaan stok.</td>
-                        </tr>
+                        <tr><td colspan="6" class="p-10 text-center text-slate-500">Belum ada pengadaan.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+        @if($procurements->hasPages())
+            <div class="p-4">{{ $procurements->withQueryString()->links() }}</div>
+        @endif
     </div>
-
-    @if($procurements->hasPages())
-        <div class="flex justify-center">{{ $procurements->links() }}</div>
-    @endif
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.querySelectorAll('[data-procurement-status]').forEach(select =>
+        select.addEventListener('change', () => select.form.requestSubmit())
+    );
+</script>
+@endpush

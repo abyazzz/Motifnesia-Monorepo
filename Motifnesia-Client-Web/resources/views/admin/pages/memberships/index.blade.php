@@ -17,14 +17,6 @@
             </h2>
             <p class="text-slate-400 text-sm mt-1">Customer yang sudah mengaktifkan membership Motifnesia.</p>
         </div>
-        <div class="flex gap-3">
-            <a href="{{ route('admin.membership-rewards.index') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500 hover:text-white transition-all text-sm font-bold">
-                <i class="ri-gift-line"></i> Kelola Reward
-            </a>
-            <a href="{{ route('admin.membership-broadcast.index') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-500 hover:text-white transition-all text-sm font-bold">
-                <i class="ri-megaphone-line"></i> Broadcast Promo
-            </a>
-        </div>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -89,13 +81,13 @@
                                             <option value="active" {{ $member->membership_status === 'active' ? 'selected' : '' }}>Aktif</option>
                                             <option value="inactive" {{ $member->membership_status === 'inactive' ? 'selected' : '' }}>Nonaktif</option>
                                         </select>
-                                        <button type="submit" class="px-3 py-2 bg-blue-500/10 hover:bg-blue-500 text-blue-400 hover:text-white border border-blue-500/20 rounded-xl text-xs font-bold transition-all">Simpan</button>
+                                        <button type="submit" class="px-3 py-2 bg-blue-500/10 hover:bg-blue-500 text-blue-400 hover:text-white border border-blue-500/20 rounded-xl text-xs font-bold transition-colors">Simpan</button>
                                     </form>
                                     <form action="{{ route('admin.memberships.points', $member->id) }}" method="POST" class="grid grid-cols-[90px_1fr_auto] gap-2">
                                         @csrf
                                         <input type="number" name="points" placeholder="+/- poin" required class="px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-amber-500">
                                         <input type="text" name="description" placeholder="Catatan" class="px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-amber-500">
-                                        <button type="submit" class="px-3 py-2 bg-amber-500/10 hover:bg-amber-500 text-amber-400 hover:text-white border border-amber-500/20 rounded-xl text-xs font-bold transition-all">Adjust</button>
+                                        <button type="submit" class="px-3 py-2 bg-amber-500/10 hover:bg-amber-500 text-amber-400 hover:text-white border border-amber-500/20 rounded-xl text-xs font-bold transition-colors">Adjust</button>
                                     </form>
                                 </div>
                             </td>

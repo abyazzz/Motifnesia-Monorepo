@@ -34,15 +34,9 @@
         @php
             $hargaDiskon = $product['harga_diskon'] ?? $product['harga'];
             $diskonPersen = $product['diskon_persen'] ?? 0;
-            $sizeStocks = $product['size_stocks'] ?? [];
+            $photos = $product['photos'] ?? [];
+            $variantStocks = $product['variant_stocks'] ?? [];
             $productCode = $product['sku'] ?: 'BTK-' . str_pad((string) $product['id'], 4, '0', STR_PAD_LEFT);
-            if (empty($sizeStocks) && (int) ($product['stok'] ?? 0) > 0) {
-                $legacySizes = array_filter(array_map('trim', explode(',', $product['ukuran'] ?? 'M')));
-                $legacySizes = $legacySizes ?: ['M'];
-                foreach ($legacySizes as $legacySize) {
-                    $sizeStocks[strtoupper($legacySize)] = (int) $product['stok'];
-                }
-            }
         @endphp
 
         {{-- Main Product Area --}}
@@ -51,9 +45,20 @@
             {{-- Image --}}
             <div style="flex:0 0 45%;">
                 <div style="border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.06);">
-                    <img src="{{ $product['gambar_url'] ?? \App\Support\AssetUrl::product($product['gambar'] ?? null) }}" alt="{{ $product['nama'] }}"
+                    <img id="main-product-photo" src="{{ $photos[0]['url'] ?? $product['gambar_url'] ?? \App\Support\AssetUrl::product($product['gambar'] ?? null) }}" alt="{{ $product['nama'] }}"
                          style="width:100%;height:auto;display:block;object-fit:cover;">
                 </div>
+                @if(count($photos) > 1)
+                    <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Foto produk">
+                        @foreach($photos as $index => $photo)
+                            <button type="button" data-photo-url="{{ $photo['url'] }}"
+                                aria-label="Lihat foto {{ $index + 1 }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}"
+                                class="rounded-lg border border-transparent p-1 aria-pressed:border-[#c9a84c]">
+                                <img src="{{ $photo['url'] }}" alt="" width="58" height="58" class="h-14 w-14 rounded object-cover">
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
             </div>
 
             {{-- Info --}}
@@ -117,24 +122,33 @@
                 {{-- Size Selection --}}
                 <div style="margin-bottom:24px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                        <p style="color:rgba(255,255,255,.6);font-size:.82rem;font-weight:600;margin:0;letter-spacing:.05em;text-transform:uppercase;">Pilih Ukuran</p>
+                        <p style="color:rgba(255,255,255,.6);font-size:.82rem;font-weight:600;margin:0;letter-spacing:.05em;text-transform:uppercase;">Pilih Lengan dan Ukuran</p>
                         <button type="button" id="btnOpenSizeGuide" style="background:none;border:none;color:#c9a84c;font-size:.8rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;text-decoration:underline;outline:none;">
                             📐 Cari Ukuran Anda
                         </button>
                     </div>
-                    <div style="display:flex;gap:10px;">
-                        @foreach(['S','M','L','XL'] as $size)
-                        @php $sizeStock = (int) ($sizeStocks[$size] ?? 0); @endphp
-                        <label style="cursor:pointer;">
-                            <input type="radio" name="size" value="{{ $size }}" style="display:none;" class="size-radio" {{ $sizeStock <= 0 ? 'disabled' : '' }}>
-                            <span class="size-btn" data-size="{{ $size }}"
-                                  data-stock="{{ $sizeStock }}"
-                                  style="display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;border:1.5px solid {{ $sizeStock > 0 ? 'rgba(255,255,255,.15)' : 'rgba(255,255,255,.06)' }};color:{{ $sizeStock > 0 ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.25)' }};font-weight:600;font-size:.9rem;transition:all .2s;cursor:{{ $sizeStock > 0 ? 'pointer' : 'not-allowed' }};position:relative;"
-                                  onclick="{{ $sizeStock > 0 ? "selectSize('{$size}')" : '' }}">{{ $size }}</span>
-                        </label>
+                    <div class="space-y-3">
+                        @foreach($product['sleeves'] as $sleeve => $label)
+                            <fieldset>
+                                <legend class="mb-2 text-sm font-semibold text-slate-300">{{ $label }}</legend>
+                                <div class="flex flex-wrap gap-2.5">
+                                    @foreach($product['sizes'] as $size)
+                                        @php
+                                            $stock = (int) ($variantStocks[$sleeve][$size] ?? 0);
+                                        @endphp
+                                        <label class="flex min-w-12 flex-col items-center gap-1 text-center {{ $stock > 0 ? 'cursor-pointer' : 'cursor-not-allowed' }}">
+                                            <input type="radio" name="variant" value="{{ $size }}" data-sleeve="{{ $sleeve }}"
+                                                   class="peer sr-only" @disabled($stock <= 0)
+                                                   aria-label="{{ $label }}, ukuran {{ $size }}, {{ $stock }} pcs">
+                                            <span class="size-btn flex h-12 w-12 items-center justify-center rounded-xl border border-white/10 text-sm font-semibold text-white/70 peer-checked:border-amber-500 peer-checked:bg-amber-500/10 peer-checked:text-amber-400 peer-focus-visible:outline peer-focus-visible:outline-amber-500 peer-disabled:opacity-40"
+                                                  data-size="{{ $size }}" data-sleeve="{{ $sleeve }}" data-stock="{{ $stock }}">{{ $size }}</span>
+                                            <span class="text-xs font-semibold text-amber-500">{{ $stock }} pcs</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </fieldset>
                         @endforeach
                     </div>
-                    <p id="size-stock-hint" style="color:rgba(255,255,255,.38);font-size:.78rem;margin-top:8px;">Pilih ukuran untuk melihat stok tersedia.</p>
                 </div>
 
                 {{-- Actions --}}
@@ -144,13 +158,6 @@
                             onmouseenter="this.style.opacity='.85';"
                             onmouseleave="this.style.opacity='1';">
                         🛒 Tambahkan ke Keranjang
-                    </button>
-                    <button type="button" id="btnWhatsAppBuy"
-                            style="padding:14px 20px;background:#25D366;border:none;border-radius:14px;color:#fff;font-size:.95rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .25s;"
-                            onmouseenter="this.style.opacity='.85';"
-                            onmouseleave="this.style.opacity='1';">
-                        <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.37 9.864-9.799.002-2.63-1.023-5.101-2.885-6.963C16.59 1.981 14.116.957 11.487.956c-5.436 0-9.86 4.37-9.864 9.8.001 2.012.528 3.979 1.529 5.708L2.094 21.91l5.553-1.456c1.609.878 3.256 1.332 4.908 1.334h.01zm9.387-6.39c-.266-.134-1.57-.775-1.814-.863-.243-.089-.42-.134-.596.134-.176.268-.68.864-.834 1.041-.155.178-.309.2-.575.067-.266-.134-1.125-.415-2.143-1.323-.79-.705-1.324-1.576-1.479-1.844-.155-.268-.016-.413.118-.546.121-.12.266-.312.4-.467.133-.156.177-.268.266-.446.089-.178.044-.334-.022-.467-.067-.134-.596-1.439-.817-1.973-.215-.519-.451-.447-.62-.456-.16-.008-.344-.01-.528-.01-.184 0-.485.069-.74.346-.253.277-.97.95-.97 2.317 0 1.367.99 2.686 1.129 2.875.138.188 1.947 2.974 4.717 4.168.659.284 1.173.454 1.573.582.661.21 1.263.18 1.738.11.53-.079 1.57-.641 1.791-1.261.222-.62.222-1.152.155-1.262-.067-.11-.244-.177-.51-.31z"/></svg>
-                        Beli via WA
                     </button>
                     <button type="button" id="btnAddToFavorite"
                             style="width:52px;height:52px;border:1.5px solid rgba(255,255,255,.15);border-radius:14px;background:rgba(255,255,255,.03);color:rgba(255,255,255,.6);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .25s;"
@@ -434,27 +441,6 @@
 <style>@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}</style>
 
 <script>
-function selectSize(size) {
-    document.querySelectorAll('.size-btn').forEach(btn => {
-        const isSelected = btn.getAttribute('data-size') === size;
-        const stock = parseInt(btn.getAttribute('data-stock') || '0', 10);
-        if (stock <= 0) return;
-        btn.style.borderColor = isSelected ? '#c9a84c' : 'rgba(255,255,255,.15)';
-        btn.style.color = isSelected ? '#c9a84c' : 'rgba(255,255,255,.7)';
-        btn.style.background = isSelected ? 'rgba(201,168,76,.1)' : 'transparent';
-        if (isSelected) {
-            const radio = btn.previousElementSibling;
-            if (radio) radio.checked = true;
-        }
-    });
-
-    const selectedBtn = document.querySelector(`.size-btn[data-size="${size}"]`);
-    const hint = document.getElementById('size-stock-hint');
-    if (selectedBtn && hint) {
-        hint.textContent = `Stok ukuran ${size}: ${selectedBtn.getAttribute('data-stock')} pcs`;
-    }
-}
-
 document.addEventListener('DOMContentLoaded', function() {
     const askProductModal = document.getElementById('askProductModal');
     const openAskProduct = () => {
@@ -473,12 +459,12 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     document.getElementById('btnAddToCart').addEventListener('click', function() {
-        const ukuran = document.querySelector('input[name="size"]:checked');
-        if (!ukuran) { alert('Pilih ukuran terlebih dahulu!'); return; }
+        const variant = document.querySelector('input[name="variant"]:checked');
+        if (!variant) { alert('Pilih jenis lengan dan ukuran terlebih dahulu.'); return; }
         fetch("{{ route('customer.cart.add') }}", {
             method: 'POST',
-            headers: {'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},
-            body: JSON.stringify({product_id: {{ $product['id'] }}, ukuran: ukuran.value})
+            headers: {'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},
+            body: JSON.stringify({product_id: {{ $product['id'] }}, ukuran: variant.value, jenis_lengan: variant.dataset.sleeve})
         })
         .then(r => r.json())
         .then(data => {
@@ -564,39 +550,31 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('sgRecSize').textContent = recSize;
         document.getElementById('sgRecExplanation').innerHTML = `Berdasarkan BMI Anda (<strong>${bmi.toFixed(1)}</strong>), ukuran <strong>${recSize}</strong> adalah rekomendasi terbaik untuk fitting yang nyaman.`;
         
-        const sizeBtn = document.querySelector(`.size-btn[data-size="${recSize}"]`);
-        const isAvailable = sizeBtn && parseInt(sizeBtn.getAttribute('data-stock') || '0', 10) > 0;
-        
+        const matchingVariants = [...document.querySelectorAll(`input[name="variant"][value="${recSize}"]:enabled`)];
+        const currentSleeve = document.querySelector('input[name="variant"]:checked')?.dataset.sleeve;
+        const compatible = matchingVariants.find(variant => variant.dataset.sleeve === currentSleeve)
+            ?? (matchingVariants.length === 1 ? matchingVariants[0] : null);
+
         const applyBtn = document.getElementById('sgApplyBtn');
-        if (isAvailable) {
-            applyBtn.style.display = 'inline-block';
-            applyBtn.onclick = () => {
-                selectSize(recSize);
-                sizeGuideModal.style.display = 'none';
-            };
-        } else {
-            applyBtn.style.display = 'none';
+        applyBtn.style.display = matchingVariants.length ? 'inline-block' : 'none';
+        applyBtn.textContent = compatible ? 'Pilih Ukuran Ini' : 'Pilih Jenis Lengan';
+        applyBtn.onclick = () => {
+            sizeGuideModal.style.display = 'none';
+            if (compatible) compatible.checked = true;
+            (compatible ?? matchingVariants[0])?.focus();
+        };
+        if (!matchingVariants.length) {
             document.getElementById('sgRecExplanation').innerHTML += `<br><span style="color:#ef4444;font-size:0.75rem;margin-top:6px;display:block;">Maaf, stok untuk ukuran ${recSize} saat ini kosong.</span>`;
         }
 
         document.getElementById('sgResult').style.display = 'block';
     });
 
-    // WhatsApp Buy Event Listener
-    document.getElementById('btnWhatsAppBuy')?.addEventListener('click', function() {
-        const ukuran = document.querySelector('input[name="size"]:checked');
-        if (!ukuran) { alert('Pilih ukuran terlebih dahulu!'); return; }
-        
-        const productName = "{{ $product['nama'] }}";
-        const productSize = ukuran.value;
-        const productPrice = "Rp{{ number_format($hargaDiskon, 0, ',', '.') }}";
-        const productLink = window.location.href;
-        
-        const text = `Halo Motifnesia! 👋\nSaya tertarik dengan produk berikut:\n\n🛍️ *${productName}*\n📏 Ukuran: ${productSize}\n💰 Harga: ${productPrice}\n🔗 Link: ${productLink}\n\nMohon informasi ketersediaan dan cara pemesanan. Terima kasih! 🙏`;
-        
-        const waUrl = `https://wa.me/6281234567890?text=${encodeURIComponent(text)}`;
-        window.open(waUrl, '_blank');
-    });
+    const photoButtons = document.querySelectorAll('[data-photo-url]');
+    photoButtons.forEach(button => button.addEventListener('click', () => {
+        document.getElementById('main-product-photo').src = button.dataset.photoUrl;
+        photoButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    }));
 });
 
 function switchTab(tab) {

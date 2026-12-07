@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { access, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -14,10 +14,10 @@ const server = path.join(root, 'Motifnesia-Server');
 const client = path.join(root, 'Motifnesia-Client-Web');
 const artifacts = await mkdtemp(path.join(tmpdir(), 'motifnesia-browser-'));
 const database = path.join(artifacts, 'browser-test.sqlite');
-const proof = path.join(artifacts, 'payment-proof.png');
 const processes = [];
 const chrome = new Chrome(path.join(artifacts, 'chrome'));
 const password = 'motifnesia-browser-test';
+const procurementOnly = process.argv.includes('--procurement-only');
 
 try {
     await chrome.send('Browser.getVersion');
@@ -26,14 +26,12 @@ try {
     const webOrigin = await localOrigin();
 
     await writeFile(database, '', { flag: 'wx' });
-    await writeFile(proof, Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO8DbXcAAAAASUVORK5CYII=',
-        'base64',
-    ));
-
     const serverEnv = await appEnv('server', apiOrigin);
     serverEnv.ASSET_URL = apiOrigin;
     serverEnv.MOTIFNESIA_WORKFLOW_STORE = 'file';
+    serverEnv.MIDTRANS_SERVER_KEY = '';
+    serverEnv.MIDTRANS_CLIENT_KEY = '';
+    serverEnv.MIDTRANS_SIGNATURE_SECRET_KEY = '';
 
     const clientEnv = await appEnv('client', webOrigin);
     clientEnv.MOTIFNESIA_API_URL = apiOrigin + '/api/v1';
@@ -70,7 +68,8 @@ try {
     );
     const go = async (endpoint, target = endpoint) => {
         const result = await command('Page.navigate', { url: webOrigin + endpoint });
-        assert(!result.errorText, result.errorText);
+        // Chrome can report ERR_ABORTED when another navigation follows a redirect.
+        assert(!result.errorText || result.errorText === 'net::ERR_ABORTED', `${endpoint}: ${result.errorText}`);
         await pathname(target);
     };
     const click = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -97,90 +96,432 @@ try {
         '-r', 'echo (new PDO("sqlite:".$argv[1]))->query($argv[2])->fetchColumn();', database, query,
     ], { encoding: 'utf8' });
 
-    await go('/', '/homePage');
-    await contains('Batik Browser Test');
-    await go('/cart', '/login');
-    await login('customer', '/homePage');
-    await go('/products/1');
-    await click('.size-btn[data-size="M"]');
-    await click('#btnAddToCart');
-    await waitFor(() => dbValue('select qty from shopping_card') === '1', 'produk masuk keranjang');
-    await go('/cart');
-    await click('.item-checkbox');
-    await click('form[action$="/cart/checkout"] button[type="submit"]');
-    await pathname('/checkout');
-    await click('input[name="metode_pengiriman"][value="1"]');
-    await click('input[name="metode_pembayaran"][value="1"]');
-    await click('#btn_bayar');
-    await pathname('/payment');
-    await fill('#payment_number', '081234567891');
-    const { root: document } = await command('DOM.getDocument');
-    const { nodeId } = await command('DOM.querySelector', { nodeId: document.nodeId, selector: '#payment_proof' });
-    assert(nodeId, 'Input bukti pembayaran tidak ditemukan.');
-    await command('DOM.setFileInputFiles', { nodeId, files: [proof] });
-    await click('#form_payment button[type="submit"]');
-    await pathname('/transaction/success/1');
-    assert.equal(dbValue('select payment_status from orders where id=1'), 'waiting_verification');
-    assert.equal(dbValue('select stok from product_size_stocks where produk_id=1'), '9');
-    await screenshot('checkout-sukses');
-    await go('/profile');
-    await click('form[action$="/logout"] button[type="submit"]');
-    await pathname('/login');
-    await go('/profile', '/login');
-    console.log('Lulus: login customer, keranjang AJAX, checkout, unggah bukti, dan logout.');
+    async function verifyCheckoutAndRoles() {
+        await go('/', '/homePage');
+        await contains('Batik Browser Test');
+        await go('/cart', '/login');
+        await login('customer', '/homePage');
+        await go('/products/1');
+        await click('.size-btn[data-size="M"][data-sleeve="panjang"]');
+        await click('#btnAddToCart');
+        await waitFor(() => dbValue('select qty from shopping_card') === '1', 'produk masuk keranjang');
+        await go('/cart');
+        await contains('Lengan Panjang');
+        assert.equal(await evaluate('document.querySelector(".cart-size option[value=L]").disabled'), true);
+        const changeVariant = (selector, value) => evaluate(`
+            (() => {
+                const dropdown = document.querySelector(${JSON.stringify(selector)});
+                dropdown.value = ${JSON.stringify(value)};
+                dropdown.dispatchEvent(new Event('change', { bubbles: true }));
+            })()
+        `);
+        await click('.item-checkbox');
+        await changeVariant('.cart-sleeve', 'pendek');
+        await waitFor(() => dbValue('select jenis_lengan from shopping_card') === 'pendek', 'jenis lengan diperbarui');
+        await waitFor(() => evaluate('document.querySelector(".cart-size option[value=L]")?.disabled === false && document.querySelector(".item-checkbox").checked'), 'opsi ukuran dan pilihan item lengan pendek');
+        assert.equal(await evaluate('document.querySelector(".item-checkbox").checked'), true);
+        await changeVariant('.cart-size', 'L');
+        await waitFor(() => dbValue('select ukuran from shopping_card') === 'L', 'ukuran diperbarui');
+        await waitFor(() => evaluate('document.querySelector(".cart-size option[value=L]")?.defaultSelected && document.querySelector(".item-checkbox").checked'), 'ukuran baru dan pilihan item dirender');
+        await changeVariant('.cart-sleeve', 'panjang');
+        await waitFor(() => evaluate('document.querySelector(".cart-sleeve option[value=panjang]")?.defaultSelected && document.querySelector(".item-checkbox").checked'), 'lengan, ukuran, dan pilihan item selesai dimuat');
+        assert.equal(await evaluate('document.querySelector(".cart-size").value'), 'M');
 
-    await login('finance', '/admin/order-status');
-    await go('/admin/order-status/1/payment-proof');
-    await waitFor(() => evaluate('Boolean(document.querySelector("img")?.naturalWidth)'), 'gambar bukti pembayaran');
-    await login('kasir', '/admin/product-management');
-    const forbidden = await evaluate(`fetch('/admin/order-status/1/payment-proof', {
-        headers: { Accept: 'application/json' }
-    }).then(response => response.status)`);
-    assert.equal(forbidden, 403);
-    await login('owner', '/admin/product-management');
-    await go('/admin/suppliers');
-    await contains('Supplier Browser Test');
-    console.log('Lulus: akses finance, pembatasan kasir, dan halaman supplier untuk owner.');
+        await click('form[action$="/cart/checkout"] button[type="submit"]');
+        await pathname('/checkout');
+        await click('#checkout-add-address');
+        await waitFor(() => evaluate('document.querySelector("#checkout-address-dialog").open'), 'modal alamat checkout');
+        for (const [selector, value] of Object.entries({
+            '#addressLabel': 'Kantor', '#recipientName': 'Penerima Uji', '#addressPhone': '081234567891',
+            '#addressLineInput': 'Jalan Tenun Nomor 77', '#addressCity': 'Yogyakarta',
+            '#addressProvince': 'DIY', '#addressPostal': '55111',
+        })) {
+            await fill(selector, value);
+        }
+        await click('#checkout-address-form button[type="submit"]');
+        await waitFor(() => evaluate('document.querySelectorAll("#checkout-addresses input").length === 2'), 'alamat baru tersimpan');
+        assert.equal(await evaluate('document.querySelector("#checkout-addresses input:checked").value'), '2');
+        await click('input[name="metode_pengiriman"][value="1"]');
+        assert.deepEqual(await evaluate(`
+            Array.from(document.querySelectorAll('input[name="metode_pembayaran"]'), input => input.labels[0].textContent.trim())
+        `), ['Mandiri Bill Payment', 'QRIS']);
+        await click('input[name="metode_pembayaran"]');
+        await click('#btn_bayar');
+        await pathname('/payment');
+        const deadlineMatchesCheckout = await evaluate(`
+            (() => {
+                const deadline = Date.parse(document.querySelector('time[datetime]').dateTime);
+                const remaining = deadline - Date.now();
+                return remaining <= 1439 * 60000 && remaining > (1439 * 60000 - 30000);
+            })()
+        `);
+        assert(deadlineMatchesCheckout, 'Tenggat harus 23 jam 59 menit setelah checkout.');
+        await contains('Lengan Panjang · Ukuran M · 1 pcs');
+        assert.equal(await evaluate('document.querySelector("#payment_number, #payment_proof") === null'), true);
+        assert.equal(dbValue('select payment_status from orders where id=1'), 'pending');
+        assert.equal(dbValue('select midtrans_channel from orders where id=1'), 'echannel');
+        assert.equal(dbValue('select midtrans_snap_token from orders where id=1'), '');
+        assert.match(dbValue('select alamat from orders where id=1'), /Jalan Tenun Nomor 77/);
+        assert.equal(dbValue("select jenis_lengan from order_items where order_id=1"), 'panjang');
+        assert.equal(dbValue("select stok from product_size_stocks where produk_id=1 and jenis_lengan='panjang'"), '6');
+        assert.equal(dbValue("select reserved_qty from product_size_stocks where produk_id=1 and jenis_lengan='panjang'"), '1');
+        assert.equal(dbValue("select stok from warehouse_stocks where produk_id=1 and jenis_lengan='panjang'"), '7');
+        assert.equal(dbValue("select stok from product_size_stocks where produk_id=1 and ukuran='M' and jenis_lengan='pendek'"), '10');
+        await screenshot('ringkasan-pembayaran');
 
-    await login('gudang', '/admin/warehouse');
-    await go('/admin/stock-procurements/create');
-    await fill('[name="supplier_id"]', '1');
-    await fill('[name="items[1][qty_m]"]', '5');
-    await evaluate('document.querySelector(\'form[action$="/admin/stock-procurements"]\').requestSubmit()');
-    await pathname('/admin/stock-procurements/1');
+        await contains('Pembayaran Sandbox belum tersedia.');
+        await go('/profile');
+        await click('form[action$="/logout"] button[type="submit"]');
+        await pathname('/login');
+        await go('/profile', '/login');
+        console.log('Lulus: varian keranjang, alamat checkout, dua metode Midtrans, dan reservasi stok sebelum pembayaran.');
 
-    await login('supplier-lain', '/supplier/procurements');
-    const forbiddenProcurement = await evaluate(`fetch('/supplier/procurements/1', {
-        headers: { Accept: 'application/json' }
-    }).then(response => response.status)`);
-    assert.equal(forbiddenProcurement, 403);
-    await login('supplier', '/supplier/procurements');
-    await go('/supplier/procurements/1');
-    await click('form:has(input[name="status"][value="approved"]) button');
-    await waitFor(() => evaluate('Boolean(document.querySelector(\'input[name="status"][value="in_delivery"]\'))'), 'pengadaan disetujui');
-    await click('form:has(input[name="status"][value="in_delivery"]) button');
-    await waitFor(() => dbValue('select status from stock_procurements where id=1') === 'in_delivery', 'status diantar');
-    await contains('Status pengadaan berhasil diperbarui menjadi Diantar.');
-    await screenshot('pengadaan-supplier');
+        await login('finance', '/admin/payments');
+        await contains('Mandiri Bill Payment');
+        assert.equal(await evaluate(`document.querySelector('.payment-dropdown, [aria-label="Update Pembayaran"]') === null`), true);
+        await go('/admin/refunds');
+        await contains('Belum ada refund retur');
+        await login('kasir', '/admin/order-status');
+        assert.equal(await evaluate('document.querySelector("[data-next-status]")'), null);
+        await go('/admin/memberships');
+        await contains('Program, Member & Poin');
+        const forbidden = await evaluate(`fetch('/admin/order-status/1/payment-proof', {
+            headers: { Accept: 'application/json' }
+        }).then(response => response.status)`);
+        assert.equal(forbidden, 403);
+        assert.equal(await evaluate(`fetch('/admin/product-management').then(response => response.status)`), 403);
+        await login('owner', '/admin/product-management');
+        assert.equal(await evaluate(`fetch('/admin/suppliers').then(response => response.status)`), 404);
+        assert.equal(await evaluate('document.querySelector(".motif-showcase") === null'), true);
+        await click('.edit-button');
+        await waitFor(() => evaluate('getComputedStyle(document.getElementById("editProductModal")).display === "flex"'), 'modal edit produk');
+        await click('#modalClose');
+        assert.equal(await evaluate('getComputedStyle(document.getElementById("editProductModal")).display'), 'none');
+        await go('/admin/products/create');
+        assert.equal(await evaluate('document.querySelectorAll("input.variant-stock-input").length'), 8);
+        assert.equal(await evaluate('document.querySelector("select[name=ukuran]")'), null);
+        await contains('Lengan Pendek');
+        await contains('Lengan Panjang');
+        console.log('Lulus: akses finance, pembatasan kasir, dan akses produk untuk owner.');
+    }
 
-    await login('gudang', '/admin/warehouse');
-    await go('/admin/stock-procurements/1');
-    await click('form[action$="/confirm-arrived"] button[type="submit"]');
-    await waitFor(() => evaluate('Boolean(document.querySelector(\'form[action$="/apply-stock"]\'))'), 'barang sampai');
-    await evaluate('window.confirm = () => true');
-    await click('form[action$="/apply-stock"] button[type="submit"]');
-    await contains('Stok gudang dan stok sistem berhasil diterapkan.');
-    assert.equal(dbValue('select stok from product_size_stocks where produk_id=1'), '14');
-    assert.equal(dbValue('select stok from warehouse_stocks where produk_id=1'), '15');
-    console.log('Lulus: pengadaan gudang dan supplier, hingga perubahan stok.');
+    async function verifyFulfillment() {
+        // SQLite fixture for a checkout whose Midtrans payment has already settled.
+        dbValue("update orders set payment_status='verified', paid_at=CURRENT_TIMESTAMP, delivery_status_id=2 where id=1 returning id");
+        await login('gudang', '/admin/warehouse');
+        await go('/admin/packing');
+        await click('[data-next-status="3"]');
+        await contains('Unggah bukti untuk mengirim');
+        assert.equal(await evaluate('document.querySelector("[data-next-status]")'), null);
+        await click('[data-shipment-order="1"]');
+        assert.equal(await evaluate('document.querySelector("dialog[open] [name=recipient_name]").value'), 'Penerima Uji');
+        await fill('dialog[open] [name=carrier]', 'Ekspedisi Uji');
+        const packagePhoto = path.join(artifacts, 'foto-paket-uji.png');
+        await writeFile(packagePhoto, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/k9sAAAAASUVORK5CYII=', 'base64'));
+        const { root: dom } = await command('DOM.getDocument');
+        const { nodeId } = await command('DOM.querySelector', { nodeId: dom.nodeId, selector: 'dialog[open] input[type=file]' });
+        await command('DOM.setFileInputFiles', { nodeId, files: [packagePhoto] });
+        await click('dialog[open] button[type=submit]');
+        await contains('Tandai Dikirim');
+        await click('[data-shipment-order="1"]');
+        await click('dialog[open] [data-edit-shipment]');
+        await fill('dialog[open] [name=tracking_number]', 'RESI-BROWSER');
+        await click('dialog[open] button[type=submit]');
+        await waitFor(() => dbValue('select tracking_number from order_shipments') === 'RESI-BROWSER', 'resi tersimpan');
+        await waitFor(() => evaluate(`!document.querySelector('dialog[open]') && Boolean(document.querySelector('[data-next-status="4"]'))`), 'tabel pengiriman dimuat ulang');
+        await click('[data-next-status="4"]');
+        await contains('Tandai Sampai');
+        assert.equal(dbValue("select stok from warehouse_stocks where produk_id=1 and jenis_lengan='panjang'"), '6');
+        await click('[data-next-status="5"]');
+        await waitFor(() => dbValue('select delivery_status_id from orders where id=1') === '5', 'Gudang mencatat Sampai');
+        assert.equal(dbValue('select customer_confirmed_at is null from orders where id=1'), '1');
 
-    await command('Emulation.setDeviceMetricsOverride', {
-        width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
-    });
-    await command('Network.clearBrowserCookies');
-    await go('/homePage');
-    await contains('Batik Browser Test');
-    await screenshot('katalog-mobile');
+        await login('kasir', '/admin/order-status');
+        await click('[data-shipment-order="1"]');
+        await contains('RESI-BROWSER');
+        assert.equal(await evaluate('document.querySelector("dialog[open] [data-edit-shipment], [data-next-status]")'), null);
+
+        await login('customer', '/homePage');
+        await go('/transaction/success/1');
+        await contains('Belum dikonfirmasi');
+        await contains('RESI-BROWSER');
+        const proofImage = 'img[alt="Foto bukti pengiriman paket"]';
+        await evaluate(`document.querySelector(${JSON.stringify(proofImage)}).scrollIntoView()`);
+        await waitFor(() => evaluate(`document.querySelector(${JSON.stringify(proofImage)}).naturalWidth > 0`), 'foto bukti dapat dimuat pemilik pesanan');
+        await click('form[action$="/confirm-arrived"] button');
+        await contains('Sudah dikonfirmasi');
+        assert.equal(dbValue('select count(*) from order_status_history where order_id=1 and delivery_status_id=5'), '1');
+        await screenshot('konfirmasi-penerimaan');
+        console.log('Lulus: akses Gudang, unggah dan edit bukti, stok fisik, baca bukti oleh Kasir, dan konfirmasi pelanggan.');
+    }
+
+    const selectFiles = async (selector, files) => {
+        const { root: dom } = await command('DOM.getDocument');
+        const { nodeId } = await command('DOM.querySelector', { nodeId: dom.nodeId, selector });
+        await command('DOM.setFileInputFiles', { nodeId, files });
+    };
+
+    async function verifyReturns() {
+        const firstPhoto = path.join(artifacts, 'foto-paket-uji.png');
+        const secondPhoto = path.join(artifacts, 'foto-detail-uji.png');
+        await writeFile(secondPhoto, await readFile(firstPhoto));
+        await go('/returns/create/1');
+        await contains('Ajukan Retur Produk');
+        assert.equal(await evaluate('document.querySelector("[name=action_type]")'), null);
+        await fill('#return-reason', 'Barang rusak/cacat');
+        await fill('#return-description', 'Keterangan retur uji browser');
+        await selectFiles('#return-photos', [firstPhoto, secondPhoto]);
+        await click('form[action$="/returns"] button[type=submit]');
+        await pathname('/returns');
+        await contains('Menunggu tinjauan Kasir');
+        assert.equal(dbValue('select count(*) from return_photos'), '2');
+
+        await login('kasir', '/admin/order-status');
+        await go('/admin/returns');
+        await contains('Stok sistem varian asli');
+        await click('[data-return-gallery]');
+        await waitFor(() => evaluate('document.querySelector("dialog[open] [data-gallery-image]").naturalWidth > 0'), 'foto pertama dapat dimuat');
+        await click('[data-gallery-next]');
+        await waitFor(() => evaluate('document.querySelector("[data-gallery-position]").textContent === "2 / 2"'), 'pindah ke foto kedua');
+        assert.equal(await evaluate(`
+            (() => {
+                const zoom = document.querySelector('[data-gallery-zoom]');
+                const image = document.querySelector('[data-gallery-image]');
+                const width = image.clientWidth;
+                zoom.value = 200;
+                zoom.dispatchEvent(new Event('input'));
+                return image.clientWidth > width;
+            })()
+        `), true);
+        await screenshot('galeri-retur');
+        await click('#return-proof-gallery form[method=dialog] button');
+        await click('button[value=approve]');
+        await contains('Disetujui, menunggu bukti pengiriman');
+        assert.equal(dbValue("select count(*) from stock_movements where movement_type='return_reserved'"), '1');
+
+        await login('customer', '/homePage');
+        await go('/returns');
+        await selectFiles('input[name=courier_photo]', [firstPhoto]);
+        await click('form[action$="/courier-proof"] button');
+        await contains('Menunggu pemeriksaan Gudang');
+
+        await login('gudang', '/admin/warehouse');
+        await go('/admin/return-inspections');
+        await contains('Catat Penerimaan dan Pemeriksaan');
+        await fill('[name=inspection_note]', 'Kondisi barang sesuai bukti');
+        await fill('[name=result]', 'accept');
+        await click('form[action$="/inspect"] button');
+        await contains('Catat Pengiriman Produk Pengganti');
+        await contains('Jalan Tenun Nomor 77');
+        await fill('[name=replacement_carrier]', 'Ekspedisi Uji');
+        await fill('[name=replacement_tracking_number]', 'RETUR-BROWSER');
+        await click('form[action$="/dispatch"] button');
+        await contains('Produk pengganti dikirim');
+        assert.equal(dbValue("select count(*) from stock_movements where movement_type='return_dispatched'"), '1');
+        await login('customer', '/homePage');
+        await go('/returns');
+        await contains('RETUR-BROWSER');
+        await screenshot('riwayat-retur');
+        console.log('Lulus: formulir retur, dua foto privat dan zoom, tinjauan Kasir, pemeriksaan serta pengiriman pengganti oleh Gudang.');
+    }
+
+    async function approveReturnWithoutOriginal(size) {
+        const photo = path.join(artifacts, 'foto-paket-uji.png');
+        // Add a delivered order line whose original variant is out of stock.
+        const itemId = dbValue(`insert into order_items (order_id, produk_id, nama_produk, ukuran, jenis_lengan, qty, harga, subtotal)
+            select order_id, produk_id, nama_produk, '${size}', jenis_lengan, 1, harga, harga from order_items where id=1 returning id`);
+        await go('/returns/create/' + itemId);
+        await fill('#return-reason', 'Barang rusak/cacat');
+        await selectFiles('#return-photos', [photo]);
+        await click('form[action$="/returns"] button[type=submit]');
+        await pathname('/returns');
+        await contains('Menunggu tinjauan Kasir');
+        await login('kasir', '/admin/order-status');
+        await go('/admin/returns');
+        await contains('Setujui & Kirim Opsi Penukaran atau Refund');
+        await click('button[value=approve]');
+        await contains('Menunggu pilihan pelanggan');
+        await contains('Opsi penyelesaian sudah dikirim');
+        await login('customer', '/homePage');
+        await go('/returns');
+    }
+
+    async function verifyRefund() {
+        const photo = path.join(artifacts, 'foto-paket-uji.png');
+        await approveReturnWithoutOriginal('XL');
+        await contains('produk lain dengan harga yang sama sedang tidak tersedia');
+        await evaluate('window.confirm = () => true');
+        await click('form[action$="/resolution"] button');
+        await contains('Disetujui, menunggu bukti pengiriman');
+        await selectFiles('input[name=courier_photo]', [photo]);
+        await click('form[action$="/courier-proof"] button');
+        await contains('Menunggu pemeriksaan Gudang');
+        await login('gudang', '/admin/warehouse');
+        await go('/admin/return-inspections');
+        await fill('[name=inspection_note]', 'Retur sesuai bukti uji');
+        await fill('[name=result]', 'accept');
+        await click('form[action$="/inspect"] button');
+        await contains('Menunggu pengembalian dana');
+        await login('finance', '/admin/payments');
+        await go('/admin/refunds');
+        await contains('Catat Bukti Transfer');
+        const date = dbValue("select substr(received_at,1,10) from returns where return_stage='processing_refund'");
+        await fill('[name=refunded_at]', date);
+        await fill('[name=refund_reference]', 'REFUND-BROWSER');
+        await selectFiles('[name=refund_proof]', [photo]);
+        await click('form[action*="/admin/refunds/"] button');
+        await contains('Dana dikembalikan');
+        await login('customer', '/homePage');
+        await go('/returns');
+        await contains('REFUND-BROWSER');
+        await click('[data-return-gallery][data-photos*="/refund"]');
+        await waitFor(() => evaluate('document.querySelector("dialog[open] [data-gallery-image]").naturalWidth > 0'), 'foto bukti refund terbuka');
+        await screenshot('bukti-refund');
+        console.log('Lulus: opsi refund saat stok kosong, unggah bukti transfer Finance, dan bukti tampil di akun pelanggan.');
+    }
+
+    async function verifySamePriceChoice() {
+        const replacementId = dbValue(`insert into produk (nama_produk, harga, kategori, is_active)
+            select 'Batik Pengganti Seharga', harga, kategori, 1 from produk where id=1 returning id`);
+        const variantId = dbValue(`insert into product_size_stocks (produk_id, jenis_lengan, ukuran, stok)
+            values (${replacementId}, 'pendek', 'M', 2) returning id`);
+        dbValue(`insert into warehouse_stocks (produk_id, jenis_lengan, ukuran, stok)
+            values (${replacementId}, 'pendek', 'M', 2) returning id`);
+
+        await approveReturnWithoutOriginal('S');
+        await contains('Pilih Pengembalian Dana');
+        await click('button[aria-haspopup=dialog][data-return-options]');
+        await contains('Batik Pengganti Seharga');
+        await click(`dialog[open] [name=variant_id][value="${variantId}"]`);
+        await click('dialog[open] form[action$="/resolution"] button');
+        await contains('Disetujui, menunggu bukti pengiriman');
+        assert.equal(dbValue(`select reserved_qty from product_size_stocks where id=${variantId}`), '1');
+        console.log('Lulus: persetujuan saat stok asli habis menampilkan dua opsi pelanggan, lalu produk seharga dapat dipilih.');
+    }
+
+    async function verifyProcurement() {
+        await login('gudang', '/admin/warehouse');
+        await command('Emulation.setDeviceMetricsOverride', {
+            width: 1440, height: 900, deviceScaleFactor: 1, mobile: false,
+        });
+        assert.equal(await evaluate(`fetch('/admin/suppliers').then(response => response.status)`), 404);
+        await go('/admin/warehouse-reports');
+        await contains('Ringkasan Persediaan');
+        await go('/admin/warehouse-reports?tab=procurements', '/admin/warehouse-reports');
+        await contains('Ringkasan Pengadaan');
+        await go('/admin/return-inspections');
+        await contains(procurementOnly ? 'Belum ada retur yang sudah mengirim bukti' : 'Produk pengganti dikirim');
+
+        const system = () => Number(dbValue("select stok from product_size_stocks where produk_id=1 and ukuran='M' and jenis_lengan='pendek'"));
+        const warehouse = () => Number(dbValue("select stok from warehouse_stocks where produk_id=1 and ukuran='M' and jenis_lengan='pendek'"));
+        const longSystem = () => Number(dbValue("select stok from product_size_stocks where produk_id=1 and ukuran='M' and jenis_lengan='panjang'"));
+        const longWarehouse = () => Number(dbValue("select stok from warehouse_stocks where produk_id=1 and ukuran='M' and jenis_lengan='panjang'"));
+        const heldLong = Number(dbValue("select reserved_qty from product_size_stocks where produk_id=1 and ukuran='M' and jenis_lengan='panjang'"));
+        const initialSystem = system();
+        const initialWarehouse = warehouse();
+        const initialLongSystem = longSystem();
+        const initialLongWarehouse = longWarehouse();
+
+        await chrome.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: artifacts });
+        await go('/admin/stock-procurements/create');
+        assert.equal(await evaluate('document.querySelector(\'[name="supplier_id"]\') === null'), true);
+        assert.equal(await evaluate(`Boolean(document.querySelector('.procurement-product-row')
+            .compareDocumentPosition(document.getElementById('procurementNote')) & Node.DOCUMENT_POSITION_FOLLOWING)`), true);
+        for (const [sleeve, qty] of Object.entries({ pendek: '5', panjang: '3' })) {
+            const selector = `[name="items[1][${sleeve}][qty_m]"]`;
+            await fill(selector, qty);
+            await evaluate(`document.querySelector(${JSON.stringify(selector)})
+                .dispatchEvent(new Event('input', { bubbles: true }))`);
+        }
+        await fill('#procurementNote', 'Isi ulang koleksi batik');
+        assert.equal(await evaluate('document.getElementById("procurementGrandTotal").textContent'), '8');
+        assert.equal(await evaluate('document.getElementById("createProcurement").textContent.trim()'), 'Buat Pengadaan');
+        await click('#createProcurement');
+        await pathname('/admin/stock-procurements');
+        await contains('Pengadaan berhasil dibuat.');
+        assert.equal(dbValue('select supplier_id is null from stock_procurements where id=1'), '1');
+        assert.equal(dbValue('select sum(total_qty) from stock_procurement_items where stock_procurement_id=1'), '8');
+        assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("th[scope=col]"), th => th.textContent.trim())'),
+            ['No.', 'Waktu Pengadaan', 'Total Qty', 'Status', 'Aksi', 'Dokumen PO']);
+        assert.equal(await evaluate(`!window.gsap && !window.Lenis &&
+            !document.getElementById('three-admin-canvas') &&
+            getComputedStyle(document.querySelector('tbody tr')).animationName === 'none'`), true);
+        assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("[data-procurement-status] option"), option => option.text.trim())'),
+            ['Pending', 'Dikonfirmasi', 'Diantar', 'Diterima']);
+        assert.equal(await evaluate('document.querySelector("[data-procurement-status]").value'), 'pending');
+        const applyButton = 'form[action$="/apply-stock"] button[type="submit"]';
+        assert.equal(await evaluate(`document.querySelector(${JSON.stringify(applyButton)}).disabled`), true);
+
+        const purchaseOrder = path.join(artifacts, 'purchase-order-1.pdf');
+        await assert.rejects(access(purchaseOrder), { code: 'ENOENT' });
+        const previewLink = 'a[aria-label^="Review PDF"]';
+        const previewUrl = await evaluate(`document.querySelector(${JSON.stringify(previewLink)}).href`);
+        const preview = await evaluate(`fetch(${JSON.stringify(previewUrl)}).then(async response => {
+            const blob = await response.blob();
+            return {
+                disposition: response.headers.get('Content-Disposition'),
+                signature: await blob.slice(0, 5).text(),
+            };
+        })`);
+        assert.equal(preview.disposition, 'inline; filename="purchase-order-1.pdf"');
+        assert.equal(preview.signature, '%PDF-');
+        await click(previewLink);
+        let previewTab;
+        await waitFor(async () => {
+            const { targetInfos } = await chrome.send('Target.getTargets');
+            previewTab = targetInfos.find(tab => tab.type === 'page' && tab.url === previewUrl);
+            return Boolean(previewTab);
+        }, 'review PDF di tab baru');
+        await chrome.send('Target.closeTarget', { targetId: previewTab.targetId });
+        await assert.rejects(access(purchaseOrder), { code: 'ENOENT' });
+        await click('a[aria-label^="Unduh PDF"]');
+        await waitFor(() => access(purchaseOrder).then(() => true), 'unduhan Purchase Order');
+        assert.equal((await readFile(purchaseOrder)).subarray(0, 5).toString(), '%PDF-');
+        await evaluate(`const status = document.querySelector('[data-procurement-status]');
+            status.value = 'arrived';
+            status.dispatchEvent(new Event('change', { bubbles: true }));`);
+        await contains('Status pengadaan diperbarui.');
+        assert.equal(dbValue('select status from stock_procurements where id=1'), 'arrived');
+        await click(applyButton);
+        await contains('Pengadaan berhasil diterapkan ke stok gudang.');
+        await contains('Sudah diterapkan');
+        assert.equal(warehouse(), initialWarehouse + 5);
+        assert.equal(system(), initialSystem);
+        assert.equal(longWarehouse(), initialLongWarehouse + 3);
+        assert.equal(longSystem(), initialLongSystem);
+        await screenshot('daftar-pengadaan');
+        await go('/admin/warehouse');
+        await screenshot('persediaan-gudang');
+        await go('/admin/stock-opname');
+        await evaluate('window.confirm = () => true');
+        const adjustAll = 'form[action$="/adjust-all"] button';
+        assert.equal(await evaluate(`document.querySelector(${JSON.stringify(adjustAll)}).textContent.trim()`), 'Sesuaikan Semua');
+        await click(adjustAll);
+        await contains('Stok sistem untuk 2 varian produk berhasil disesuaikan.');
+        assert.equal(system(), warehouse());
+        assert.equal(longSystem(), longWarehouse() - heldLong);
+        assert.equal(await evaluate(`document.querySelector(${JSON.stringify(adjustAll)}).disabled`), true);
+        await screenshot('stock-opname');
+        console.log('Lulus: buat pengadaan, review dan unduh PDF, status, penerapan ke gudang, dan opname massal.');
+    }
+
+    if (!procurementOnly) {
+        await verifyCheckoutAndRoles();
+        await verifyFulfillment();
+        await verifyReturns();
+        await verifyRefund();
+        await verifySamePriceChoice();
+    }
+    await verifyProcurement();
+    if (!procurementOnly) {
+        await command('Emulation.setDeviceMetricsOverride', {
+            width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
+        });
+        await command('Network.clearBrowserCookies');
+        await go('/homePage');
+        await contains('Batik Browser Test');
+        await screenshot('katalog-mobile');
+    }
     console.log(`Artefak browser: ${artifacts}`);
 } catch (error) {
     console.error(error.message);

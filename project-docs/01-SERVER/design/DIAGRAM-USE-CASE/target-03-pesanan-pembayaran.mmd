@@ -1,0 +1,47 @@
+usecase-beta
+    %% TARGET: nama dan aktor UC mengikuti indeks skenario.
+    %% Relasi dan use case pendukung adalah PROPOSED; lihat README.
+    direction LR
+
+    actor Customer("Customer")
+    actor Owner("Super Admin Owner")
+    actor Finance("Admin Finance")
+    actor Kasir("Admin Kasir")
+    actor Gateway("Payment Gateway")
+
+    systemBoundary "MotifNesia"
+        UC16("UC-16 Membuat Pesanan / Checkout")
+        UC17("UC-17 Melihat Riwayat Pesanan")
+        UC18("UC-18 Melihat Detail Pesanan")
+        UC19("UC-19 Mengelola Pesanan")
+        UC20("UC-20 Memulai Pembayaran")
+        UC22("UC-22 Menerima Notifikasi Pembayaran")
+        UC23("UC-23 Melihat Informasi Pembayaran")
+        validasi_checkout("Validasi data checkout [pendukung]")
+        reservasi_stok("Reservasi stok [pendukung]")
+        validasi_notifikasi("Validasi notifikasi gateway [pendukung]")
+        balik_poin("Balik poin transaksi bila memenuhi syarat [pendukung]")
+    end
+
+    systemBoundary "Sistem Payment Gateway"
+        UC21("UC-21 Memproses Pembayaran")
+    end
+
+    Customer -- UC16
+    Customer -- UC17
+    Customer -- UC18
+    Customer -- UC19
+    Kasir -- UC19
+    Owner -- UC19
+    Customer -- UC20
+    Gateway -- UC21
+    Gateway -- UC22
+    Customer -- UC23
+    Finance -- UC23
+    Owner -- UC23
+
+    %% Relasi PROPOSED berdasarkan skenario; bukan urutan waktu.
+    UC16 ..> : include validasi_checkout
+    UC16 ..> : include reservasi_stok
+    UC22 ..> : include validasi_notifikasi
+    balik_poin ..> : extend UC19

@@ -12,6 +12,36 @@ Backend Laravel untuk Motifnesia. Server menjalankan API, autentikasi, aturan bi
 4. Jalankan `php artisan serve --host=127.0.0.1 --port=8000`. Gunakan `php artisan test` untuk menjalankan pengujian dengan SQLite sementara.
 5. Atur `MOTIFNESIA_CLIENT_URL` jika alamat client berbeda dari `http://127.0.0.1:8001`. Server memakai alamat ini untuk tautan notifikasi dan email.
 
+### Midtrans Sandbox
+
+Isi tiga variabel berikut di `Motifnesia-Server/.env` dengan key dari halaman **Settings → Access Keys → General Credentials** pada dashboard Sandbox.
+
+```dotenv
+MIDTRANS_SERVER_KEY=
+MIDTRANS_CLIENT_KEY=
+MIDTRANS_SIGNATURE_SECRET_KEY=
+```
+
+Server Key menggunakan izin Snap Checkout **Write** dan Core API **Read**. Hanya Client Key yang diteruskan ke browser untuk Snap.js. Simpan Server Key dan Signature Secret Key di konfigurasi lokal. [Panduan Access Keys](https://docs.midtrans.com/docs/access-keys)
+
+Jika aplikasi memakai cache konfigurasi, jalankan `php artisan config:clear` dari folder Server. Server memakai Sandbox untuk pembuatan transaksi dan pengecekan status.
+
+Untuk menerima webhook Sandbox saat Server berjalan di `127.0.0.1:8000`, jalankan proxy dan Cloudflare Quick Tunnel dari folder Server di dua terminal terpisah.
+
+```bash
+node scripts/midtrans-webhook-proxy.mjs
+```
+
+```bash
+cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8093
+```
+
+Isi `MIDTRANS_NOTIFICATION_URL` di `.env` dengan URL HTTPS yang dicetak `cloudflared`, diikuti `/api/v1/payments/midtrans/notification`. Server mengirim alamat ini ke Midtrans saat membuat sesi Snap baru. Jika variabel dikosongkan, Midtrans memakai **Payment Notification URL** dari dashboard Sandbox. Mulai checkout baru untuk menguji URL yang baru. Biarkan Server, proxy, dan tunnel berjalan selama webhook dibutuhkan. Jika tunnel dimulai ulang, perbarui URL di `.env`. [Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) · [Konfigurasi webhook per transaksi](https://docs.midtrans.com/docs/https-notification-webhooks#customizing-notification-url-via-api)
+
+Mulai dari checkout baru, pilih Mandiri Bill Payment atau QRIS, lalu klik **Bayar Sekarang** pada ringkasan pembayaran. Mandiri memakai kode perusahaan dan kode pembayaran pada simulator. QRIS memakai QR yang ditampilkan Snap dan memerlukan setidaknya satu penyedia QRIS yang aktif pada akun Sandbox. Gunakan **Cek Status Pembayaran** untuk menyelaraskan hasil dari Server bila notifikasi belum tiba. [Simulasi pembayaran Midtrans](https://docs.midtrans.com/docs/testing-payment-on-sandbox) · [Pengaturan Other QRIS](https://docs.midtrans.com/reference/other-qris)
+
+`php artisan schedule:work` menjalankan pemeriksaan tenggat pesanan setiap menit. Server mempertahankan reservasi transaksi yang sudah dibuka selama Midtrans belum mengonfirmasi hasilnya atau penutupan sesi. Finance dapat melihat pesanan dengan pembayaran yang diterima setelah tenggat atau stok sudah dilepas.
+
 ### MySQL: `Access denied` untuk `motifnesia@localhost`
 
 Kode 1698 menunjukkan server menolak autentikasi. Memperbarui cache Laravel saja tidak akan memperbaiki akun MySQL yang memakai metode autentikasi atau password yang salah. Administrator database dapat memeriksa akun dengan `sudo mysql`, lalu `SHOW CREATE USER 'motifnesia'@'localhost';`. Untuk membuat atau mengatur akun khusus proyek dengan password, jalankan perintah berikut di konsol MySQL/MariaDB, dengan mengganti placeholder password menggunakan nilai yang sama seperti `DB_PASSWORD` di `.env`:

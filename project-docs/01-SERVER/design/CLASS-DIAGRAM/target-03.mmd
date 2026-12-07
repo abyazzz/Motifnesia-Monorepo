@@ -20,6 +20,7 @@ classDiagram
     class RefundRecordingService["PROPOSED RefundRecordingService"] {
         +recordTransfer()
         +updateRefundStatus()
+        +showStatus()
     }
     class OperationsReportService["PROPOSED OperationsReportService"] {
         +salesByPaidDate()
@@ -31,5 +32,3 @@ classDiagram
         +reverseAward()
     }
     RefundRecordingService ..> MembershipProgramService : dependensi usulan
-    OperationsReportService ..> ProcurementReceiptService : dependensi usulan
-    OperationsReportService ..> RefundRecordingService : dependensi usulan

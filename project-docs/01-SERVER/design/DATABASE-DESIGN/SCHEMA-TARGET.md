@@ -1,5 +1,7 @@
 # Rancangan database TARGET dan PROPOSED
 
+**Konflik terbuka O-10:** `refund_records.resolution_id` wajib dalam usulan ini hanya mengakomodasi refund melalui resolusi retur, sedangkan UC-19/45 juga mensyaratkan refund pembatalan pesanan berbayar tanpa retur. Skema ini belum mencakup kedua jalur; pemilihan relasi dan constraint menunggu review. Jangan gunakan sebagai rancangan final. [Audit class](../CLASS-DIAGRAM/AUDIT-USE-CASE.md) · [Keputusan](../../../00-GLOBAL/DECISION-LOG.md)
+
 Tabel di bawah adalah opsi pemodelan untuk memenuhi UC dan RB. Entitas yang telah ada tetap menjadi anchor. Jenis di kolom atribut adalah kategori logis, sedangkan tipe SQL, panjang, indeks, dan kebijakan hapus ditentukan setelah review data serta kebutuhan. PK/FK dan optionality di sini merupakan usulan. Detail vendor, aturan pembayaran, satuan harga, dan key komposit masih berstatus TBD.
 
 | Entitas | Status | Acuan target | Atribut usulan | Parent dan optionality per baris |

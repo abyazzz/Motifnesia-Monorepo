@@ -21,7 +21,8 @@ class CheckoutRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'alamat'                 => 'required|string|min:10',
+            'address_id'             => 'required_without:alamat|nullable|integer',
+            'alamat'                 => 'required_without:address_id|nullable|string|min:10',
             'metode_pengiriman_id'   => 'required|exists:metode_pengiriman,id',
             'metode_pembayaran_id'   => 'required|exists:metode_pembayaran,id',
             'voucher_code'           => 'nullable|string|max:100',
@@ -47,7 +48,8 @@ class CheckoutRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'alamat.required'                 => 'Alamat pengiriman wajib diisi.',
+            'address_id.required_without'     => 'Pilih alamat pengiriman terlebih dahulu.',
+            'alamat.required_without'         => 'Alamat pengiriman wajib diisi.',
             'alamat.min'                      => 'Alamat minimal 10 karakter.',
             'metode_pengiriman_id.required'   => 'Pilih metode pengiriman.',
             'metode_pengiriman_id.exists'     => 'Metode pengiriman tidak valid.',

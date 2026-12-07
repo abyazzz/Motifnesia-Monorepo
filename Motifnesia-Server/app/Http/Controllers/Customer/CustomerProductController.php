@@ -7,6 +7,7 @@ use App\Services\ProductService;
 use App\Models\Produk;
 use App\Models\KontenSlideShow;
 use App\Support\AssetUrl;
+use App\Support\ProductVariant;
 use App\Support\WebApi\FrontendUrl;
 use Illuminate\Http\Request;
 
@@ -35,7 +36,7 @@ class CustomerProductController extends Controller
                     ->orWhere('proses', 'LIKE', $like)
                     ->orWhere('kategori', 'LIKE', $like)
                     ->orWhere('gender', 'LIKE', $like)
-                    ->orWhere('jenis_lengan', 'LIKE', $like)
+                    ->orWhereHas('sizeStocks', fn ($stocks) => $stocks->where('jenis_lengan', 'LIKE', strtolower($like))->where('stok', '>', 0))
                     ->orWhere('sku', 'LIKE', $like)
                     ->orWhere('tags', 'LIKE', $like)
                     ->orWhere('deskripsi', 'LIKE', $like);
@@ -49,9 +50,9 @@ class CustomerProductController extends Controller
         }
 
         // Filter Jenis Lengan
-        $sleeve = $this->cleanFilterValue($request->input('jenis_lengan'));
+        $sleeve = ProductVariant::sleeve($this->cleanFilterValue($request->input('jenis_lengan')));
         if ($sleeve) {
-            $this->whereNormalizedEquals($query, ['jenis_lengan'], $sleeve);
+            $query->whereHas('sizeStocks', fn ($stocks) => $stocks->where('jenis_lengan', $sleeve)->where('stok', '>', 0));
         }
 
         // Filter Harga Range
@@ -79,7 +80,7 @@ class CustomerProductController extends Controller
      */
     public function show($id)
     {
-        $product = Produk::with(['reviews.user', 'sizeStocks'])
+        $product = Produk::with(['reviews.user', 'sizeStocks', 'photos'])
             ->where('is_active', true)
             ->findOrFail($id);
 
@@ -98,8 +99,12 @@ class CustomerProductController extends Controller
             'ukuran'    => $product->ukuran,
             'kategori'  => $product->kategori,
             'stok'      => $product->stok,
-            'size_stocks' => $product->sizeStocks->mapWithKeys(fn ($stock) => [$stock->ukuran => (int) $stock->stok])->all(),
+            'size_stocks' => $product->totalsBySize(),
+            'variant_stocks' => $product->variant_stocks,
+            'sleeves' => ProductVariant::SLEEVES,
+            'sizes' => ProductVariant::SIZES,
             'gambar_url'=> $product->image_url,
+            'photos' => $product->photoGallery(),
             'filosofi_motif' => $product->filosofi_motif,
         ]; 
 
@@ -142,7 +147,7 @@ class CustomerProductController extends Controller
         $results = Produk::where('is_active', true)
             ->where('nama_produk', 'LIKE', "%{$q}%")
             ->limit(6)
-            ->get(['id', 'nama_produk', 'harga', 'harga_diskon', 'diskon_persen', 'gambar']);
+            ->get(['id', 'nama_produk', 'harga', 'harga_diskon', 'diskon_persen', 'id_gambar_produk']);
 
         $formatted = $results->map(function($p) {
             return [
@@ -208,7 +213,7 @@ class CustomerProductController extends Controller
     {
         return [
             'genders' => $this->collectFilterOptions(['gender', 'kategori'], ['Pria', 'Wanita', 'Anak-anak']),
-            'sleeves' => $this->collectFilterOptions(['jenis_lengan'], ['Pendek', 'Panjang']),
+            'sleeves' => array_map('ucfirst', array_keys(ProductVariant::SLEEVES)),
             'price_ranges' => [
                 ['value' => '0-200000', 'label' => 'Di bawah Rp 200.000'],
                 ['value' => '200000-400000', 'label' => 'Rp 200.000 - Rp 400.000'],

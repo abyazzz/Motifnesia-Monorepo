@@ -38,7 +38,7 @@
                                             $unreadCount = $chat->unread_count;
                                         @endphp
                                         @if($unreadCount > 0)
-                                            <span class="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ml-1 animate-pulse">{{ $unreadCount }}</span>
+                                            <span class="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ml-1">{{ $unreadCount }}</span>
                                         @endif
                                     </div>
                                     <p class="text-xs text-slate-500 truncate">{{ $chat->lastMessage ? \Illuminate\Support\Str::limit(str_replace(["\r", "\n"], ' ', $chat->lastMessage->message), 48) : 'Belum ada pesan' }}</p>
@@ -55,7 +55,7 @@
         <div class="flex-1 glass-card rounded-3xl overflow-hidden flex flex-col">
             @if($currentChat)
                 <!-- Chat Header -->
-                <div class="bg-gradient-to-r from-slate-800/80 to-slate-700/80 border-b border-white/5 px-6 py-4 flex items-center justify-between backdrop-blur-sm">
+                <div class="bg-gradient-to-r from-slate-800/80 to-slate-700/80 border-b border-white/5 px-6 py-4 flex items-center justify-between">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white font-bold shadow-md border border-white/10">
                             {{ strtoupper(substr($currentChatName, 0, 1)) }}
@@ -67,7 +67,7 @@
                     </div>
                     <div class="flex items-center gap-2">
                         <span class="flex items-center gap-1.5 text-emerald-400 text-xs font-bold">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Online
+                            <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Online
                         </span>
                     </div>
                 </div>
@@ -100,7 +100,7 @@
                                         </div>
                                     @else
                                         <div class="flex flex-col items-end">
-                                            <div class="bg-gradient-to-r from-amber-600 to-orange-600 rounded-2xl rounded-br-none px-4 py-2.5 shadow-md shadow-amber-500/20">
+                                            <div class="bg-gradient-to-r from-amber-600 to-orange-600 rounded-2xl rounded-br-none px-4 py-2.5 shadow-md">
                                                 <p class="text-white text-sm leading-relaxed">{!! nl2br(e($message->message)) !!}</p>
                                             </div>
                                             <p class="text-[10px] text-slate-600 mt-1 mr-2">{{ $message->created_at->format('H:i') }}</p>
@@ -113,7 +113,7 @@
                 </div>
 
                 <!-- Input Area -->
-                <div class="p-4 border-t border-white/5 bg-slate-800/50 backdrop-blur-sm">
+                <div class="p-4 border-t border-white/5 bg-slate-800/50">
                     <form id="chatForm" class="flex gap-3">
                         @csrf
                         <input type="hidden" id="chatId" value="{{ $currentChat->id }}">
@@ -127,7 +127,7 @@
                         >
                         <button 
                             type="submit"
-                            class="px-5 py-3 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-amber-500/30 transition-all flex items-center gap-2 text-sm hover:scale-[1.02]"
+                            class="px-5 py-3 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white rounded-xl font-semibold transition-colors flex items-center gap-2 text-sm"
                         >
                             <span>Kirim</span>
                             <i class="ri-send-plane-fill"></i>
@@ -212,7 +212,7 @@ function addMessage(message, isAdmin) {
         messageDiv.innerHTML = `
             <div class="max-w-[70%]">
                 <div class="flex flex-col items-end">
-                    <div class="bg-gradient-to-r from-amber-600 to-orange-600 rounded-2xl rounded-br-none px-4 py-2.5 shadow-md shadow-amber-500/20">
+                    <div class="bg-gradient-to-r from-amber-600 to-orange-600 rounded-2xl rounded-br-none px-4 py-2.5 shadow-md">
                         <p class="text-white text-sm leading-relaxed">${formatMessageText(message.message)}</p>
                     </div>
                     <p class="text-[10px] text-slate-600 mt-1 mr-2">${message.created_at}</p>
@@ -266,7 +266,7 @@ async function pollChatList() {
                     const badge = chatElement.querySelector('.bg-red-500');
                     if (chat.unread_count > 0) {
                         if (!badge) {
-                            const badgeHTML = `<span class="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ml-1 animate-pulse">${chat.unread_count}</span>`;
+                            const badgeHTML = `<span class="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ml-1">${chat.unread_count}</span>`;
                             chatElement.querySelector('.flex.items-center.justify-between').insertAdjacentHTML('beforeend', badgeHTML);
                         } else {
                             badge.textContent = chat.unread_count;

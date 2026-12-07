@@ -17,6 +17,7 @@ class CheckoutItem extends Model
         'checkout_id',
         'product_id',
         'ukuran',
+        'jenis_lengan',
         'qty',
         'harga_satuan',
         'subtotal',

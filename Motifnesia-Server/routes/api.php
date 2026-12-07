@@ -83,9 +83,11 @@ Route::middleware(['auth:sanctum', \Laravel\Sanctum\Http\Middleware\CheckAbiliti
         Route::delete('/users/{id}', [ApiUserController::class, 'destroy']);
 
         // Product management (Write operations)
-        Route::post('/products', [ApiProductController::class, 'store']);
-        Route::put('/products/{id}', [ApiProductController::class, 'update']);
-        Route::patch('/products/{id}', [ApiProductController::class, 'update']);
-        Route::delete('/products/{id}', [ApiProductController::class, 'destroy']);
+        Route::middleware('can:is-gudang')->group(function () {
+            Route::post('/products', [ApiProductController::class, 'store']);
+            Route::put('/products/{id}', [ApiProductController::class, 'update']);
+            Route::patch('/products/{id}', [ApiProductController::class, 'update']);
+            Route::delete('/products/{id}', [ApiProductController::class, 'destroy']);
+        });
     });
 });

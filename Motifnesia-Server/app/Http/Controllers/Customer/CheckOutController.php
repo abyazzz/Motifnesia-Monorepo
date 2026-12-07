@@ -7,20 +7,25 @@ use App\Http\Requests\CheckoutRequest;
 use App\Models\ShoppingCard;
 use App\Models\MetodePengiriman;
 use App\Models\MetodePembayaran;
-use App\Models\User;
 use App\Models\UserRewardRedemption;
+use App\Services\CartStockService;
+use App\Services\MidtransPaymentService;
+use App\Services\OrderService;
 use App\Support\AssetUrl;
 use App\Support\WebApi\FrontendUrl;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class CheckOutController extends Controller
 {
+    public function __construct(private CartStockService $stock) {}
+
     /** 
      * Tampilkan halaman checkout
      * Mengambil data dari session checkout_items dan DB
      */
-    public function index()
+    public function index(Request $request)
     {
         if (!Auth::check()) {
             return redirect(FrontendUrl::path('auth.login'))->with('error', 'Silakan login terlebih dahulu.');
@@ -39,25 +44,29 @@ class CheckOutController extends Controller
             ->whereIn('id', $selectedIds)
             ->get();
 
-        if ($cartItems->isEmpty()) {
+        if ($cartItems->count() !== count($selectedIds)) {
             return redirect(FrontendUrl::path('customer.cart.index'))->with('error', 'Item tidak valid.');
         }
 
-        if ($stockMessage = $this->validateCartItemsStock($cartItems)) {
+        if ($stockMessage = $this->stock->checkoutIssue($cartItems)) {
             return redirect(FrontendUrl::path('customer.cart.index'))->with('error', $stockMessage);
         }
 
-        // Ambil data user untuk alamat default
-        $user = User::with('primaryAddress')->find(Auth::id());
-        $defaultAddress = $this->formatAddress($user);
-
-        if (!$defaultAddress) {
-            return redirect(FrontendUrl::path('customer.profile.edit'))->with('error', 'Tambahkan alamat utama terlebih dahulu sebelum checkout.');
-        }
+        $user = Auth::user();
+        $shippingAddresses = $user->addresses()->orderByDesc('is_primary')->orderBy('id')->get()
+            ->map(fn ($address) => [
+                'id' => $address->id,
+                'label' => $address->label,
+                'formatted_address' => $address->shippingLabel(),
+            ]);
+        $defaultAddress = $shippingAddresses->first()['formatted_address'] ?? implode(', ', array_filter([
+            $user->address_line, $user->city, $user->province, $user->postal_code,
+        ]));
 
         // Ambil metode pengiriman dan pembayaran dari DB
         $metodePengiriman = MetodePengiriman::all();
-        $metodePembayaran = MetodePembayaran::all();
+        $metodePembayaran = MetodePembayaran::forCheckout($request->routeIs('v1.customer.checkout.midtrans.*'))
+            ->orderBy('id')->get();
         $memberVouchers = $this->availableMemberVouchers(Auth::id());
 
         // Hitung subtotal produk
@@ -78,6 +87,7 @@ class CheckOutController extends Controller
                 'gambar' => $item->produk->gambar ?? 'placeholder.jpg',
                 'gambar_url' => $item->produk ? $item->produk->image_url : AssetUrl::product(null),
                 'ukuran' => $item->ukuran,
+                'jenis_lengan' => $item->jenis_lengan,
                 'qty' => $qty,
                 'harga' => $harga,
                 'harga_diskon' => $harga,
@@ -91,6 +101,7 @@ class CheckOutController extends Controller
             'products',
             'subtotalProduk',
             'defaultAddress',
+            'shippingAddresses',
             'metodePengiriman',
             'metodePembayaran',
             'memberVouchers',
@@ -101,16 +112,20 @@ class CheckOutController extends Controller
     }
 
     /**
-     * Proses checkout: Simpan data checkout ke session dan redirect ke payment
+     * Konfirmasi checkout dan reservasi stok sebelum membuka pembayaran.
      */
-    public function store(CheckoutRequest $request)
+    public function store(CheckoutRequest $request, OrderService $orders)
     {
         $validated = $request->validated();
 
         // Ambil checkout_items dari session
         $selectedIds = session('checkout_items');
         
-        if (!$selectedIds || !is_array($selectedIds)) {
+        if (! is_array($selectedIds) || $selectedIds === []) {
+            if ($orderId = session('pending_payment_order_id')) {
+                return $this->paymentRedirect($orderId);
+            }
+
             return response()->json([
                 'success' => false,
                 'message' => 'Session checkout tidak valid.'
@@ -123,14 +138,11 @@ class CheckOutController extends Controller
             ->whereIn('id', $selectedIds)
             ->get();
 
-        if ($cartItems->isEmpty()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Item tidak ditemukan.'
-            ], 404);
+        if ($cartItems->count() !== count($selectedIds)) {
+            throw ValidationException::withMessages(['cart' => 'Keranjang sudah berubah. Silakan checkout ulang.']);
         }
 
-        if ($stockMessage = $this->validateCartItemsStock($cartItems)) {
+        if ($stockMessage = $this->stock->checkoutIssue($cartItems)) {
             return response()->json([
                 'success' => false,
                 'message' => $stockMessage
@@ -139,7 +151,11 @@ class CheckOutController extends Controller
 
         // Ambil data metode pengiriman dan pembayaran
         $metodePengiriman = MetodePengiriman::find($request->metode_pengiriman_id);
-        $metodePembayaran = MetodePembayaran::find($request->metode_pembayaran_id);
+        $metodePembayaran = MetodePembayaran::forCheckout($request->routeIs('v1.customer.checkout.midtrans.*'))
+            ->find($validated['metode_pembayaran_id']);
+        if (! $metodePembayaran) {
+            throw ValidationException::withMessages(['metode_pembayaran_id' => 'Pilih metode pembayaran yang tersedia.']);
+        }
 
         // Hitung total
         $subtotalProduk = 0;
@@ -161,6 +177,7 @@ class CheckOutController extends Controller
                 'harga_diskon' => $harga,
                 'diskon_persen' => $diskonPersen,
                 'ukuran' => $item->ukuran,
+                'jenis_lengan' => $item->jenis_lengan,
                 'qty' => $qty,
                 'harga' => $harga,
                 'subtotal' => $subtotal,
@@ -168,6 +185,21 @@ class CheckOutController extends Controller
         }
 
         $user = Auth::user();
+        $shippingAddress = $validated['alamat'] ?? null;
+        $recipient = null;
+        if (! empty($validated['address_id'])) {
+            $address = $user->addresses()->find($validated['address_id']);
+            if (! $address) {
+                throw ValidationException::withMessages(['address_id' => 'Pilih alamat pengiriman milik akun Anda.']);
+            }
+            $shippingAddress = $address->shippingLabel();
+            $recipient = [
+                'recipient_name' => $address->recipient_name,
+                'recipient_phone' => $address->phone_number,
+                'address' => $address->destinationAddress(),
+            ];
+        }
+
         $tierDiscountPercent = $user->isMemberActive() ? $user->getTierDiscount() : 0.00;
         $tierDiscount = floor($subtotalProduk * $tierDiscountPercent);
 
@@ -184,10 +216,13 @@ class CheckOutController extends Controller
 
         $voucherDiscount = $voucher ? $this->calculateVoucherDiscount($voucher, $subtotalProduk - $tierDiscount, $totalOngkir) : 0;
         $totalBayar = max(0, $subtotalProduk + $totalOngkir - $tierDiscount - $voucherDiscount);
+        if ($metodePembayaran->midtrans_channel && MidtransPaymentService::amountInRupiah($totalBayar) === null) {
+            throw ValidationException::withMessages(['metode_pembayaran_id' => 'Total pembayaran Midtrans harus lebih dari Rp0 dan dalam rupiah bulat.']);
+        }
 
-        // Simpan data checkout ke session
         $checkoutData = [
-            'alamat' => $request->alamat,
+            'alamat' => $shippingAddress,
+            'delivery_recipient' => $recipient,
             'metode_pengiriman' => [
                 'id' => $metodePengiriman->id,
                 'nama' => $metodePengiriman->nama_pengiriman,
@@ -196,6 +231,7 @@ class CheckOutController extends Controller
             ],
             'metode_pembayaran' => [
                 'id' => $metodePembayaran->id,
+                'midtrans_channel' => $metodePembayaran->midtrans_channel,
                 'nama' => $metodePembayaran->nama_pembayaran,
                 'deskripsi' => $metodePembayaran->deskripsi_pembayaran,
             ],
@@ -215,82 +251,28 @@ class CheckOutController extends Controller
             'membership_tier_discount' => $tierDiscount,
             'voucher_discount' => $voucherDiscount,
             'total_bayar' => $totalBayar,
-            'created_at' => now(),
-            'payment_deadline_at' => now()->addHours(config('order.payment_deadline_hours', 24)),
         ];
 
-        // Simpan ke session untuk digunakan di payment page
-        session(['checkout_data' => $checkoutData]);
+        try {
+            $order = $orders->createOrder($checkoutData);
+        } catch (\DomainException $exception) {
+            throw ValidationException::withMessages(['checkout' => $exception->getMessage()]);
+        }
 
+        session()->forget(['checkout_items', 'checkout_data']);
+        session(['pending_payment_order_id' => $order->id]);
+
+        return $this->paymentRedirect($order->id);
+    }
+
+    private function paymentRedirect(int $orderId)
+    {
         return response()->json([
             'success' => true,
             'message' => 'Checkout berhasil!',
-            'redirect_url' => FrontendUrl::path('customer.payment.index')
+            'order_id' => $orderId,
+            'redirect_url' => FrontendUrl::path('customer.payment.index'),
         ]);
-    }
-
-    /**
-     * Format alamat user
-     */
-    private function formatAddress($user): ?string
-    {
-        if (!$user) {
-            return null;
-        }
-
-        $primaryAddress = $user->primaryAddress ?: $user->addresses()
-            ->orderBy('is_primary', 'desc')
-            ->orderBy('id')
-            ->first();
-
-        if ($primaryAddress) {
-            return $this->formatUserAddress($primaryAddress);
-        }
-
-        $parts = array_filter([
-            $user->address_line,
-            $user->city,
-            $user->province,
-            $user->postal_code,
-        ]);
-
-        return !empty($parts) ? implode(', ', $parts) : null;
-    }
-
-    private function formatUserAddress($address): string
-    {
-        return implode(', ', array_filter([
-            $address->recipient_name,
-            $address->phone_number,
-            $address->address_line,
-            trim($address->city . ', ' . $address->province . ' ' . $address->postal_code),
-            $address->notes,
-        ]));
-    }
-
-    private function validateCartItemsStock($cartItems): ?string
-    {
-        $requestedByVariant = [];
-
-        foreach ($cartItems as $item) {
-            if (!$item->produk || ! $item->produk->is_active) {
-                return 'Ada produk di keranjang yang sudah tidak tersedia.';
-            }
-
-            $key = $item->product_id . '|' . ($item->ukuran ?? '');
-            $requestedByVariant[$key]['qty'] = ($requestedByVariant[$key]['qty'] ?? 0) + $item->qty;
-            $requestedByVariant[$key]['produk'] = $item->produk;
-            $requestedByVariant[$key]['ukuran'] = $item->ukuran;
-        }
-
-        foreach ($requestedByVariant as $request) {
-            $availableStock = $request['produk']->stockForSize($request['ukuran']);
-            if ($request['qty'] > $availableStock) {
-                return 'Stok "' . $request['produk']->nama_produk . '" ukuran ' . $request['ukuran'] . ' tidak mencukupi. Stok tersedia: ' . $availableStock . '.';
-            }
-        }
-
-        return null;
     }
 
     private function availableMemberVouchers(int $userId)

@@ -69,13 +69,22 @@ class Page
         }
 
         $computed = match (true) {
-            $model instanceof Produk => ['image_url' => $model->image_url],
+            $model instanceof Produk => ['gambar' => $model->gambar, 'image_url' => $model->image_url, 'stok' => $model->stok, 'variant_stocks' => $model->variant_stocks]
+                + ($model->relationLoaded('photos') ? ['photos' => $model->photoGallery()] : []),
             $model instanceof Notification => [
                 'time_ago' => $model->time_ago,
                 'icon' => $model->icon,
                 'priority_color' => $model->priority_color,
             ],
-            $model instanceof ProductReturn => ['time_ago' => $model->time_ago, 'status_color' => $model->status_color],
+            $model instanceof ProductReturn => [
+                'time_ago' => $model->time_ago,
+                'status_color' => $model->status_color,
+                'stage_label' => $model->stageLabel(),
+                'photo_proof' => (bool) $model->photo_proof || ($model->relationLoaded('photos') && $model->photos->isNotEmpty()),
+                'photo_ids' => $model->relationLoaded('photos') ? $model->photos->modelKeys() : [],
+                'courier_photo' => (bool) $model->courier_photo,
+                'refund_proof' => (bool) $model->refund_proof,
+            ],
             $model instanceof StockProcurement => ['status_label' => $model->status_label, 'total_qty' => $model->total_qty],
             $model instanceof StockProcurementItem => ['size_quantities' => $model->sizeQuantities()],
             $model instanceof MembershipReward => ['discount_label' => $model->discount_label, 'exists' => $model->exists],

@@ -36,15 +36,19 @@ class StockProcurement extends Model
         'stock_applied_at' => 'datetime',
     ];
 
-    public static function statusLabels(): array
+    public static function manualStatusLabels(): array
     {
         return [
             self::STATUS_PENDING => 'Pending',
-            self::STATUS_APPROVED => 'Disetujui',
+            self::STATUS_APPROVED => 'Dikonfirmasi',
             self::STATUS_IN_DELIVERY => 'Diantar',
-            self::STATUS_ARRIVED => 'Sampai',
-            self::STATUS_STOCK_APPLIED => 'Stok Diterapkan',
+            self::STATUS_ARRIVED => 'Diterima',
         ];
+    }
+
+    public static function statusLabels(): array
+    {
+        return self::manualStatusLabels() + [self::STATUS_STOCK_APPLIED => 'Diterapkan ke Gudang'];
     }
 
     public function supplier()
@@ -81,6 +85,10 @@ class StockProcurement extends Model
     {
         if ($this->relationLoaded('items')) {
             return (int) $this->items->sum('total_qty');
+        }
+
+        if (array_key_exists('items_sum_total_qty', $this->attributes)) {
+            return (int) $this->items_sum_total_qty;
         }
 
         return (int) $this->items()->sum('total_qty');

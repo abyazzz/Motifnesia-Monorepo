@@ -75,6 +75,9 @@
                         <button id="openHistoryModalBtn" class="btn-magnetic"
                                 style="display:block;width:100%;padding:11px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.8);font-weight:600;border-radius:12px;cursor:pointer;font-size:.85rem;transition:all .2s;"
                                 onmouseenter="this.style.background='rgba(255,255,255,.1)';" onmouseleave="this.style.background='rgba(255,255,255,.05)';">🛍️ Riwayat Pembelian</button>
+                        <a href="{{ route('customer.returns.index') }}"
+                           class="rounded-xl border border-current px-3 py-2 text-sm font-semibold hover:bg-amber-500/10"
+                           style="color:var(--customer-text)">Retur Saya</a>
                         <form method="POST" action="{{ route('auth.logout') }}" style="display:contents">@csrf<button type="submit" class="btn-magnetic"
                            style="display:block;padding:11px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.15);color:#fca5a5;font-weight:600;border-radius:12px;text-decoration:none;font-size:.85rem;transition:all .2s;"
                            onmouseenter="this.style.background='rgba(239,68,68,.2)';" onmouseleave="this.style.background='rgba(239,68,68,.1)';">🚪 Logout</button></form>

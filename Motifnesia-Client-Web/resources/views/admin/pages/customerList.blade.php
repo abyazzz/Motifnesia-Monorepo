@@ -6,14 +6,14 @@
 <div x-data="{ searchQuery: '' }" class="space-y-6">
     {{-- Success Alert --}}
     @if(session('success'))
-        <div class="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 p-4 rounded-xl shadow-lg flex items-center gap-3 animate-fade-slide-up">
+        <div class="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 p-4 rounded-xl shadow-lg flex items-center gap-3">
             <i class="ri-checkbox-circle-fill text-2xl"></i>
             <span class="font-medium">{{ session('success') }}</span>
         </div>
     @endif
 
     {{-- Toolbar --}}
-    <div class="glass-card rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 animate-fade-slide-up">
+    <div class="glass-card rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
         <h2 class="text-xl font-bold font-['Plus_Jakarta_Sans'] text-white">Data Pelanggan</h2>
         
         <div class="relative w-full md:w-80 group">
@@ -23,12 +23,12 @@
                    x-model="searchQuery"
                    @input="filterCustomers()"
                    placeholder="Cari username / nama / email..." 
-                   class="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-white/10 rounded-xl text-slate-200 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 placeholder-slate-500 transition-all text-sm">
+                   class="w-full pl-10 pr-4 py-2.5 bg-slate-900 border border-white/10 rounded-xl text-slate-200 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 placeholder-slate-500 transition-colors text-sm">
         </div>
     </div>
 
     {{-- Customer Table --}}
-    <div class="glass-card rounded-3xl overflow-hidden animate-fade-slide-up" style="animation-delay: 0.1s;">
+    <div class="glass-card rounded-3xl overflow-hidden">
         <div class="overflow-x-auto custom-scrollbar pb-2">
             <table class="w-full text-left text-sm text-slate-300">
                 <thead class="text-xs uppercase bg-slate-800/50 text-slate-400 border-b border-white/5">
@@ -73,7 +73,7 @@
                             </td>
                             <td class="px-6 py-4">
                                 <div class="flex items-center justify-center gap-2">
-                                    <button class="w-8 h-8 rounded-lg bg-blue-500/10 hover:bg-blue-500 text-blue-400 hover:text-white flex items-center justify-center transition-all" title="Detail">
+                                    <button class="w-8 h-8 rounded-lg bg-blue-500/10 hover:bg-blue-500 text-blue-400 hover:text-white flex items-center justify-center transition-colors" title="Detail">
                                         <i class="ri-eye-line"></i>
                                     </button>
                                     <form action="{{ route('admin.customers.destroy', $customer['id']) }}" method="POST" class="inline">
@@ -81,7 +81,7 @@
                                         @method('DELETE')
                                         <button type="submit"
                                                 onclick="return confirm('{{ ($customer['account_status'] ?? 'active') === 'active' ? 'Nonaktifkan customer ini?' : 'Aktifkan customer ini kembali?' }}')"
-                                                class="w-8 h-8 rounded-lg {{ ($customer['account_status'] ?? 'active') === 'active' ? 'bg-red-500/10 hover:bg-red-500 text-red-400' : 'bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400' }} hover:text-white flex items-center justify-center transition-all"
+                                                class="w-8 h-8 rounded-lg {{ ($customer['account_status'] ?? 'active') === 'active' ? 'bg-red-500/10 hover:bg-red-500 text-red-400' : 'bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400' }} hover:text-white flex items-center justify-center transition-colors"
                                                 title="{{ ($customer['account_status'] ?? 'active') === 'active' ? 'Nonaktifkan' : 'Aktifkan' }}">
                                             <i class="{{ ($customer['account_status'] ?? 'active') === 'active' ? 'ri-user-forbid-line' : 'ri-user-follow-line' }}"></i>
                                         </button>
