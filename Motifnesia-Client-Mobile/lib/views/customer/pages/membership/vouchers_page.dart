@@ -19,18 +19,20 @@ class _VouchersPageState extends ApiPageState<VouchersPage> {
       Block(
         child: StackGroup([
           PageHeading(
-            text(asMap(voucher['reward'])['title'], 'Voucher'),
-            subtitle: text(asMap(voucher['reward'])['discount_label']),
+            text(
+              asMap(voucher['terms'] ?? voucher['reward'])['title'],
+              'Voucher',
+            ),
+            subtitle: text(voucher['voucher_label']),
           ),
           SelectableText(
             text(voucher['voucher_code']),
             style: Theme.of(context).textTheme.titleLarge,
           ),
-          detailLine('Status', switch (voucher['status']) {
-            'active' => 'Aktif',
-            'used' => 'Terpakai',
-            _ => voucher['status'],
-          }),
+          detailLine('Status', voucher['voucher_status']),
+          detailLine('Poin ditukar', voucher['points_used']),
+          if (text(voucher['expires_at']).isNotEmpty)
+            detailLine('Berlaku sampai', dateTimeWib(voucher['expires_at'])),
           detailLine('Ditukar pada', date(voucher['redeemed_at'])),
         ]),
       ),

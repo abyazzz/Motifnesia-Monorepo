@@ -95,3 +95,26 @@ Dokumen Word dan PDF diperiksa melalui lapisan teks dan tabel. Ilustrasi tertana
 
 - Persetujuan Kasir memeriksa kembali stok varian asli dan langsung membuka pilihan pelanggan saat stok tidak mencukupi. Chrome memverifikasi tombol penukaran seharga dan refund, pemilihan produk pengganti, serta alur refund ketika alternatif kosong.
 - Server lulus 33 tes dan Web lulus 8 tes. Build Vite dan suite Chrome berhasil. [Kontrak API retur](../../Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund)
+
+## Tahap 8 membership, poin, dan reward, 7 Desember 2026
+
+- Server lulus 35 tes. Simulasi Midtrans memverifikasi aktivasi satu kali, syarat paket pembelian, perubahan program oleh Kasir, serta diskon member dan voucher dalam checkout yang sama. Riwayat menguji pengurangan poin satu kali saat penukaran, perolehan poin saat pembayaran, pengembalian voucher setelah kedaluwarsa, dan refund penuh. [MidtransPaymentTest](../../Motifnesia-Server/tests/Feature/MidtransPaymentTest.php) · [ReturnWorkflowTest](../../Motifnesia-Server/tests/Feature/ReturnWorkflowTest.php)
+- Web lulus 8 tes, kompilasi Blade dan build Vite. Chrome menguji pendaftaran gratis, pengubahan harga paket oleh Kasir, serta pembuatan transaksi paket dengan harga yang diperbarui. [Suite browser](../../tests/browser/README.md)
+- Migrasi schema membership diterapkan ke MariaDB lokal. Settlement paket diverifikasi melalui respons Midtrans simulasi dari tes Server.
+
+## Guest dan Customer di Mobile, 7 Desember 2026
+
+- Flutter lulus lima tes widget untuk viewport ponsel, navigasi Guest, login dengan pemulihan varian, penolakan akun admin, serta checkout dan pembaruan status pembayaran. Tes decoder API dan multipart lulus. Analyzer melaporkan informasi deprecation SDK dan selesai tanpa error atau warning.
+- Build Flutter Web berhasil. Chrome 390 × 844 membaca katalog dari API lokal dan memverifikasi lima tab, proteksi Pesanan Guest, serta pilihan akun Guest.
+- Suite Server lulus 35 tes dengan 778 asersi. Cakupan meliputi otorisasi detail pesanan/retur, penyimpanan dan pemakaian ulang URL Snap, serta status pembayaran dan webhook dengan respons gateway terkontrol.
+- API dengan database SQLite terpisah membuat sesi Mandiri Bill Payment dan QRIS pada Midtrans Sandbox asli. Kedua URL Snap Hosted merespons 200 dan panggilan ulang memakai sesi yang sama. Pengujian berhenti sebelum simulasi settlement eksternal. Suite regresi browser Web lulus pada checkout, hak akses, pengiriman, retur, membership, dan pengadaan.
+- Migrasi kolom URL Snap telah terpasang di database pengembangan. Generator wrapper Android/iOS diuji di direktori sementara. Build dan pembayaran dari perangkat Android/iOS menunggu SDK serta perangkat yang sesuai.
+
+[Peta navigasi](../03-CLIENT-MOBILE/design/CUSTOMER-NAVIGATION.md) · [API v1](../../Motifnesia-Server/API-V1.md)
+
+## Tahap 9 dan 10 serta UI Flutter, 8 Desember 2026
+
+- Server lulus 40 tes dengan 879 asersi. Tes chat memeriksa bahwa draft tidak membuat pesan, pengiriman dengan atau tanpa teks, retry, izin percakapan, riwayat, serta broadcast tanpa kiriman email. Tes laporan memeriksa batas tanggal WIB, fallback verifikasi lama, refund dari pesanan periode lain, CSV, PO dengan modal opsional, dan notifikasi per akun. Tes retur memeriksa notifikasi Kasir setelah Gudang mencatat hasil inspeksi. [Tes Live Chat](../../Motifnesia-Server/tests/Feature/LiveChatTest.php) · [Tes laporan](../../Motifnesia-Server/tests/Feature/CommerceReportsTest.php) · [Tes retur](../../Motifnesia-Server/tests/Feature/ReturnWorkflowTest.php)
+- Web lulus 8 tes, kompilasi Blade, build Vite dan suite Chrome pada SQLite sementara. Skenario tahap ini mencakup draft produk, pesan dan balasan, pratinjau promo, pengiriman ke Live Chat, daftar notifikasi Finance, laporan gudang beserta biaya PO, dan CSV dengan refund. [Suite browser](../../tests/browser/README.md)
+- Flutter lulus 7 tes widget dan cek kontrak API. Build Flutter Web berhasil dan preview Chrome 390 × 844 menampilkan navbar mengambang, form login dan daftar, draft produk, serta dialog ulasan dengan rating yang dapat dipilih. Analyzer selesai dengan informasi deprecation SDK. Android dan iOS belum diuji di perangkat fisik. [Tes Flutter](../../Motifnesia-Client-Mobile/test/widget_test.dart) · [Desain Mobile](../03-CLIENT-MOBILE/design/CUSTOMER-NAVIGATION.md)
+- Kedua migrasi tahap ini berhasil diterapkan, di-rollback, dan diterapkan kembali pada instance MariaDB terisolasi. Migrasi maju juga terpasang di MariaDB pengembangan lokal setelah backup privat. Jumlah baris tabel yang ada sebelumnya diperiksa sebelum dan sesudah migrasi.

@@ -3,6 +3,8 @@
 use App\Http\Controllers\Admin\AdminProductController;
 use App\Http\Controllers\Admin\ChatController as AdminChatController;
 use App\Http\Controllers\Admin\CustomerController;
+use App\Http\Controllers\Admin\MembershipProgramController;
+use App\Http\Controllers\Customer\MembershipPurchaseController;
 use App\Http\Controllers\Admin\MembershipController as AdminMembershipController;
 use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\OrderStatusController;
@@ -14,6 +16,7 @@ use App\Http\Controllers\Admin\StaticContentController;
 use App\Http\Controllers\Admin\StockOpnameController;
 use App\Http\Controllers\Admin\StockProcurementController;
 use App\Http\Controllers\Admin\WarehouseController;
+use App\Http\Controllers\Admin\WarehouseReportController;
 use App\Http\Controllers\Api\WebAuthController;
 use App\Http\Controllers\Auth\UserController;
 use App\Http\Controllers\Customer\ChatController as CustomerChatController;
@@ -60,7 +63,12 @@ return [
     ['admin.membership-rewards.update', 'PUT', 'admin/membership-rewards/{id}', [AdminMembershipController::class, 'updateReward']],
     ['admin.membership-rewards.destroy', 'DELETE', 'admin/membership-rewards/{id}', [AdminMembershipController::class, 'destroyReward']],
     ['admin.membership-rewards.edit', 'GET', 'admin/membership-rewards/{id}/edit', [AdminMembershipController::class, 'editReward']],
+    ['admin.membership-program.index', 'GET', 'admin/membership-program', [MembershipProgramController::class, 'index']],
+    ['admin.membership-program.tiers', 'PUT', 'admin/membership-program/tiers', [MembershipProgramController::class, 'updateTiers']],
+    ['admin.membership-program.plans.store', 'POST', 'admin/membership-program/plans', [MembershipProgramController::class, 'storePlan']],
+    ['admin.membership-program.plans.update', 'PUT', 'admin/membership-program/plans/{plan}', [MembershipProgramController::class, 'updatePlan']],
     ['admin.memberships.index', 'GET', 'admin/memberships', [AdminMembershipController::class, 'index']],
+    ['admin.memberships.points.history', 'GET', 'admin/memberships/{id}/history', [AdminMembershipController::class, 'pointsHistory']],
     ['admin.memberships.points', 'POST', 'admin/memberships/{id}/points', [AdminMembershipController::class, 'adjustPoints']],
     ['admin.memberships.status', 'POST', 'admin/memberships/{id}/status', [AdminMembershipController::class, 'updateMemberStatus']],
     ['admin.notifications.index', 'GET', 'admin/notifications', [AdminNotificationController::class, 'index']],
@@ -101,6 +109,7 @@ return [
     ['admin.stock-procurements.apply-stock', 'POST', 'admin/stock-procurements/{stockProcurement}/apply-stock', [StockProcurementController::class, 'applyStock']],
     ['admin.stock-procurements.confirm-arrived', 'POST', 'admin/stock-procurements/{stockProcurement}/confirm-arrived', [StockProcurementController::class, 'confirmArrived']],
     ['admin.warehouse.index', 'GET', 'admin/warehouse', [WarehouseController::class, 'index']],
+    ['admin.warehouse-reports.index', 'GET', 'admin/warehouse-reports', [WarehouseReportController::class, 'index']],
     ['customer.cart.index', 'GET', 'cart', [ShoppingCardController::class, 'index']],
     ['customer.cart.add', 'POST', 'cart/add', [ShoppingCardController::class, 'add']],
     ['customer.cart.checkout', 'POST', 'cart/checkout', [ShoppingCardController::class, 'checkout']],
@@ -110,6 +119,7 @@ return [
     ['customer.chat.getOrCreate', 'POST', 'chat/get-or-create', [CustomerChatController::class, 'getOrCreateChat']],
     ['customer.chat.askProduct', 'POST', 'chat/product/{productId}/ask', [CustomerChatController::class, 'askProduct']],
     ['customer.chat.send', 'POST', 'chat/send', [CustomerChatController::class, 'sendMessage']],
+    ['customer.chat.currentMessages', 'GET', 'chat/messages', [CustomerChatController::class, 'getNewMessages']],
     ['customer.chat.close', 'POST', 'chat/{chatId}/close', [CustomerChatController::class, 'closeChat']],
     ['customer.chat.messages', 'GET', 'chat/{chatId}/messages', [CustomerChatController::class, 'getNewMessages']],
     ['customer.checkout.index', 'GET', 'checkout', [CheckOutController::class, 'index']],
@@ -124,6 +134,10 @@ return [
     ['customer.home', 'GET', 'homePage', [CustomerProductController::class, 'index']],
     ['auth.doLogin', 'POST', 'login', [WebAuthController::class, 'login']],
     ['auth.logout', 'POST', 'logout', [WebAuthController::class, 'logout']],
+    ['customer.membership.buy', 'POST', 'membership/plans/{plan}/buy', [MembershipPurchaseController::class, 'store']],
+    ['customer.membership.payment', 'GET', 'membership/payments/{purchase}', [MembershipPurchaseController::class, 'show']],
+    ['customer.membership.payment.start', 'POST', 'membership/payments/{purchase}/start', [MembershipPurchaseController::class, 'start']],
+    ['customer.membership.payment.refresh', 'POST', 'membership/payments/{purchase}/refresh', [MembershipPurchaseController::class, 'refresh']],
     ['customer.membership.index', 'GET', 'membership', [CustomerMembershipController::class, 'index']],
     ['customer.membership.history', 'GET', 'membership/history', [CustomerMembershipController::class, 'history']],
     ['customer.membership.redeem', 'POST', 'membership/redeem/{reward}', [CustomerMembershipController::class, 'redeem']],
@@ -134,6 +148,7 @@ return [
     ['customer.notifications.markRead', 'POST', 'notifications/{id}/read', [CustomerNotificationController::class, 'markAsRead']],
     ['customer.order.reviews.store', 'POST', 'order-reviews', [OrderReviewController::class, 'store']],
     ['customer.order.reviews.show', 'GET', 'order-reviews/{orderItemId}', [OrderReviewController::class, 'show']],
+    ['customer.orders.details', 'GET', 'orders/{orderId}', [PaymentController::class, 'orderDetails']],
     ['customer.orders.confirmArrived', 'POST', 'orders/{order}/confirm-arrived', [PurchaseHistoryController::class, 'confirmArrived']],
     ['customer.payment.index', 'GET', 'payment', [PaymentController::class, 'index']],
     ['customer.payment.store', 'POST', 'payment/store', [PaymentController::class, 'store']],
@@ -153,6 +168,7 @@ return [
     ['customer.profile.update', 'POST', 'profile/edit', [UserProfileController::class, 'update']],
     ['auth.doRegister', 'POST', 'register', [UserController::class, 'doRegister']],
     ['customer.returns.index', 'GET', 'returns', [CustomerReturnController::class, 'index']],
+    ['customer.returns.show', 'GET', 'returns/{id}', [CustomerReturnController::class, 'show']],
     ['customer.returns.store', 'POST', 'returns', [CustomerReturnController::class, 'store']],
     ['customer.returns.create', 'GET', 'returns/create/{orderItemId}', [CustomerReturnController::class, 'create']],
     ['customer.returns.cancel', 'PATCH', 'returns/{id}/cancel', [CustomerReturnController::class, 'cancel']],

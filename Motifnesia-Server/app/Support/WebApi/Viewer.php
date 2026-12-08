@@ -2,6 +2,7 @@
 
 namespace App\Support\WebApi;
 
+use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
@@ -19,6 +20,7 @@ class Viewer
             ...$user->only(['id', 'name', 'full_name', 'role', 'admin_role', 'profile_pic_url', 'membership_tier_info', 'total_spending']),
             'membership_active' => $user->isMemberActive(),
             'tier_discount' => $user->getTierDiscount(),
+            'unread_notifications' => Notification::where('user_id', $user->id)->where('is_read', false)->count(),
             'abilities' => array_values(array_filter($abilities, Gate::forUser($user)->allows(...))),
             'home' => self::home($user),
         ];

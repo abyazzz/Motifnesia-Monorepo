@@ -63,6 +63,15 @@ class ReturnController extends Controller
         return $this->page('customer.pages.myReturns', compact('returns', 'alternatives'));
     }
 
+    public function show(ReturnWorkflow $workflow, int $id)
+    {
+        $return = ProductReturn::with(['orderItem', 'produk', 'photos', 'replacementProduct'])
+            ->where('user_id', Auth::id())->findOrFail($id);
+        $alternatives = $return->return_stage === ProductReturn::CHOICE ? $workflow->alternatives($return) : [];
+
+        return $this->page('customer.pages.myReturns', compact('return', 'alternatives'));
+    }
+
     public function choose(Request $request, ReturnWorkflow $workflow, int $id)
     {
         $data = $request->validate([

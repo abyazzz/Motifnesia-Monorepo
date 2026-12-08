@@ -61,10 +61,7 @@ void main() {
     'Decode ISO dates',
   );
   expect(money('-23450000.5') == '-Rp 23.450.001', 'Format Indonesian prices');
-  expect(
-    paymentLabel('verified') == 'Terverifikasi',
-    'Use verified status label',
-  );
+  expect(paymentLabel('verified') == 'Lunas', 'Use verified status label');
   expect(
     clientPath('https://app.test/profile?value=A%20B') ==
         '/profile?value=A%20B',

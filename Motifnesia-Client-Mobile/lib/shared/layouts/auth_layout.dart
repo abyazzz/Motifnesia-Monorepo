@@ -25,6 +25,8 @@ class AuthLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
       appBar: AppBar(
         title: const Brand(),
@@ -34,38 +36,68 @@ class AuthLayout extends StatelessWidget {
             onPressed: toggleTheme,
             icon: const Icon(Icons.brightness_6_outlined),
           ),
+          const SizedBox(width: 6),
         ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 26),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: StackGroup([
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Image.asset(
-                    catalogPortrait,
-                    height: 165,
-                    fit: BoxFit.cover,
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: reducedMotion ? 1 : 0, end: 1),
+                duration: reducedMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, child) => Opacity(
+                  opacity: value,
+                  child: Transform.translate(
+                    offset: Offset(0, 8 * (1 - value)),
+                    child: child,
                   ),
                 ),
-                PageHeading(title),
-                FormView(
-                  embedded: true,
-                  label: submitLabel,
-                  fields: fields,
-                  onSubmit: onSubmit,
-                ),
-                actionGroup([
-                  ...links,
-                  TextButton(
-                    onPressed: () => replaceStack(context, '/homePage'),
-                    child: const Text('Lihat koleksi'),
+                child: Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: 116,
+                        child: Image.asset(
+                          catalogPortrait,
+                          fit: BoxFit.cover,
+                          excludeFromSemantics: true,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+                        child: StackGroup([
+                          Text(title, style: theme.textTheme.headlineMedium),
+                          AutofillGroup(
+                            child: FormView(
+                              label: submitLabel,
+                              fields: fields,
+                              onSubmit: onSubmit,
+                            ),
+                          ),
+                          const Divider(),
+                          actionGroup([
+                            ...links,
+                            TextButton(
+                              onPressed: () =>
+                                  replaceStack(context, '/homePage'),
+                              child: const Text('Lihat koleksi'),
+                            ),
+                          ]),
+                        ], gap: 14),
+                      ),
+                    ],
                   ),
-                ]),
-              ]),
+                ),
+              ),
             ),
           ),
         ),

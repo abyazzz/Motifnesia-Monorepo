@@ -18,6 +18,7 @@ class MembershipReward extends Model
         'discount_value',
         'max_discount_value',
         'is_active',
+        'validity_days',
     ];
 
     protected $casts = [
@@ -25,6 +26,7 @@ class MembershipReward extends Model
         'discount_value' => 'integer',
         'max_discount_value' => 'decimal:2',
         'is_active' => 'boolean',
+        'validity_days' => 'integer',
     ];
 
     public function redemptions()

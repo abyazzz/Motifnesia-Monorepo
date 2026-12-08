@@ -29,6 +29,7 @@
                             <th scope="col" class="px-4 py-4 text-right">{{ $size }}</th>
                         @endforeach
                         <th scope="col" class="px-5 py-4 text-right">Total</th>
+                        <th scope="col" class="whitespace-nowrap px-5 py-4 text-right">Modal per unit</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5">
@@ -45,6 +46,7 @@
                                 <td class="px-4 py-4 text-right">{{ $qty }}</td>
                             @endforeach
                             <td class="px-5 py-4 text-right font-bold">{{ $item->total_qty }}</td>
+                            <td class="whitespace-nowrap px-5 py-4 text-right">{{ $item->unit_cost === null ? '—' : 'Rp '.number_format($item->unit_cost, 2, ',', '.') }}</td>
                         </tr>
                     @endforeach
                 </tbody>

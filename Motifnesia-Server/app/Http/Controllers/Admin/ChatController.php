@@ -4,11 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Chat;
-use App\Models\ChatMessage;
+use App\Services\LiveChat;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 
@@ -16,138 +13,81 @@ class ChatController extends Controller implements HasMiddleware
 {
     public static function middleware(): array
     {
-        return [
-            new Middleware('can:is-kasir'),
-        ];
+        return [new Middleware('can:is-kasir')];
     }
 
-    /**
-     * Menampilkan halaman Live Chat Support.
-     */
-    public function index(Request $request)
+    public function index(Request $request, LiveChat $liveChat)
     {
-        // Get all active chats, sorted by last message
-        $chats = Chat::with(['user', 'lastMessage'])
-            ->withCount(['messages as unread_count' => fn ($query) => $query
-                ->where('sender_id', '!=', Auth::id())->where('is_read', false)])
-            ->where('status', 'active')
-            ->orderBy('last_message_at', 'desc')
-            ->get();
-
-        // Get selected chat (default to first chat)
-        $selectedChatId = $request->query('chat_id', $chats->first()->id ?? null);
-        $currentChat = $selectedChatId ? Chat::with(['messages.sender', 'user'])->find($selectedChatId) : null;
+        $data = $request->validate([
+            'chat_id' => 'nullable|integer|min:1',
+            'status' => 'nullable|in:active,closed',
+        ]);
+        $status = $data['status'] ?? 'active';
+        $chats = $this->threads($status);
+        $chat = isset($data['chat_id']) ? Chat::with('user:id,name')->findOrFail($data['chat_id']) : $chats->first();
+        $messages = $liveChat->history($chat, forAdmin: true);
 
         return $this->page('admin.pages.liveChatSupport', [
             'chats' => $chats,
-            'currentChat' => $currentChat,
-            'currentChatMessages' => $currentChat ? $currentChat->messages : collect([]),
-            'currentChatName' => $currentChat ? $currentChat->user->name : '',
-            'activePage' => 'live-chat'
+            'currentChat' => $chat,
+            'currentChatMessages' => $messages,
+            'currentChatName' => $chat?->user?->name,
+            'currentStatus' => $status,
+            'activePage' => 'live-chat',
         ]);
     }
 
-    /**
-     * Send message from admin
-     */
-    public function sendMessage(Request $request)
+    public function sendMessage(Request $request, LiveChat $liveChat)
     {
-        $request->validate([
-            'chat_id' => 'required|exists:chats,id',
+        $data = $request->validate([
+            'chat_id' => 'required|integer|min:1',
             'message' => 'required|string|max:1000',
+            'client_id' => 'nullable|uuid',
         ]);
+        $message = $liveChat->send($request->user()->id, $data, fromAdmin: true);
 
-        $admin = Auth::user();
-        $chat = Chat::findOrFail($request->chat_id);
+        return response()->json([
+            'success' => true,
+            'chat_id' => $message->chat_id,
+            'message' => $message->payload((int) $message->chat->user_id),
+        ]);
+    }
 
-        // Simpan message
-        $message = ChatMessage::create([
+    public function getNewMessages(Request $request, LiveChat $liveChat, int $chatId)
+    {
+        $data = $request->validate(['last_message_id' => 'nullable|integer|min:0']);
+        $chat = Chat::findOrFail($chatId);
+
+        return response()->json([
+            'success' => true,
             'chat_id' => $chat->id,
-            'sender_id' => $admin->id,
-            'message' => $request->message,
-            'is_read' => false,
-        ]);
-
-        // Update chat admin_id dan last_message_at
-        $chat->update([
-            'admin_id' => $admin->id,
-            'last_message_at' => now(),
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => [
-                'id' => $message->id,
-                'message' => $message->message,
-                'created_at' => $message->created_at->format('H:i'),
-                'sender_name' => $admin->name,
-                'is_admin' => true,
-            ],
+            'status' => $chat->status,
+            'messages' => $liveChat->history($chat, forAdmin: true, after: $data['last_message_id'] ?? 0),
         ]);
     }
 
-    /**
-     * Get new messages (Polling)
-     */
-    public function getNewMessages(Request $request, $chatId)
+    public function getChatList(Request $request)
     {
-        $lastMessageId = $request->query('last_message_id', 0);
-
-        $newMessages = ChatMessage::where('chat_id', $chatId)
-            ->where('id', '>', $lastMessageId)
-            ->with('sender')
-            ->orderBy('created_at', 'asc')
-            ->get();
-
-        // Mark customer messages as read
-        $admin = Auth::user();
-        ChatMessage::where('chat_id', $chatId)
-            ->where('sender_id', '!=', $admin->id)
-            ->where('is_read', false)
-            ->update(['is_read' => true]);
+        $data = $request->validate(['status' => 'nullable|in:active,closed']);
 
         return response()->json([
             'success' => true,
-            'messages' => $newMessages->map(function ($msg) use ($admin) {
-                return [
-                    'id' => $msg->id,
-                    'message' => $msg->message,
-                    'created_at' => $msg->created_at->format('H:i'),
-                    'sender_name' => $msg->sender->name,
-                    'is_admin' => $msg->sender_id === $admin->id,
-                ];
-            }),
+            'chats' => $this->threads($data['status'] ?? 'active')->map(fn (Chat $chat) => [
+                'id' => $chat->id,
+                'user_name' => $chat->user->name,
+                'last_message' => $chat->lastMessage?->message ?: ($chat->lastMessage?->product['name'] ?? ''),
+                'unread_count' => $chat->unread_count,
+                'last_message_at' => $chat->last_message_at?->diffForHumans(),
+            ]),
         ]);
     }
 
-    /**
-     * Get chat list updates
-     */
-    public function getChatList()
+    private function threads(string $status)
     {
-        $chats = Chat::with(['user', 'lastMessage'])
-            ->where('status', 'active')
-            ->orderBy('last_message_at', 'desc')
-            ->get();
-
-        $admin = Auth::user();
-
-        return response()->json([
-            'success' => true,
-            'chats' => $chats->map(function ($chat) use ($admin) {
-                $unreadCount = $chat->messages()
-                    ->where('sender_id', '!=', $admin->id)
-                    ->where('is_read', false)
-                    ->count();
-
-                return [
-                    'id' => $chat->id,
-                    'user_name' => $chat->user->name,
-                    'last_message' => $chat->lastMessage ? $chat->lastMessage->message : '',
-                    'unread_count' => $unreadCount,
-                    'last_message_at' => $chat->last_message_at ? $chat->last_message_at->diffForHumans() : '',
-                ];
-            }),
-        ]);
+        return Chat::with(['user:id,name', 'lastMessage'])
+            ->withCount(['messages as unread_count' => fn ($query) => $query
+                ->whereColumn('sender_id', 'chats.user_id')->where('is_read', false)])
+            ->where('status', $status)
+            ->latest('last_message_at')->latest('id')->get();
     }
 }

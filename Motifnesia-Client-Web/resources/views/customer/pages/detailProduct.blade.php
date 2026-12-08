@@ -167,13 +167,13 @@
                     </button>
                 </div>
 
-                <button type="button" id="btnAskProduct"
+                <a href="{{ route('customer.chat.index', ['product_id' => $product['id']]) }}" id="btnAskProduct"
                         style="margin-top:12px;width:100%;min-height:48px;padding:12px 16px;background:rgba(255,255,255,.04);border:1px solid rgba(201,168,76,.28);border-radius:14px;color:#d7b957;font-size:.9rem;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;transition:all .2s;"
                         onmouseenter="this.style.background='rgba(201,168,76,.1)';this.style.borderColor='rgba(201,168,76,.48)';"
                         onmouseleave="this.style.background='rgba(255,255,255,.04)';this.style.borderColor='rgba(201,168,76,.28)';">
                     <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 11.5c0 4.142-4.03 7.5-9 7.5a10.3 10.3 0 01-3.57-.62L3 20l1.72-4.09A7.02 7.02 0 013 11.5C3 7.358 7.03 4 12 4s9 3.358 9 7.5z"/></svg>
                     Tanya Admin Tentang Produk Ini
-                </button>
+                </a>
             </div>
         </div>
 
@@ -301,51 +301,6 @@
     </div>
 </div>
 
-{{-- Ask Product Modal --}}
-<div id="askProductModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(8px);z-index:90;align-items:center;justify-content:center;padding:18px;">
-    <div style="width:min(520px,100%);background:#1c1c1c;border:1px solid rgba(201,168,76,.28);border-radius:18px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.55);">
-        <div style="padding:18px 20px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(201,168,76,.1),rgba(255,255,255,.02));">
-            <div>
-                <h3 style="font-family:'Playfair Display',serif;color:#fff;font-size:1.25rem;font-weight:800;margin:0;">Tanya Produk</h3>
-                <p style="color:rgba(255,255,255,.45);font-size:.78rem;margin-top:3px;">Kode produk akan otomatis dikirim ke admin.</p>
-            </div>
-            <button type="button" id="btnCloseAskProduct"
-                    style="width:36px;height:36px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.6);font-size:22px;line-height:1;cursor:pointer;">
-                &times;
-            </button>
-        </div>
-
-        <form action="{{ route('customer.chat.askProduct', $product['id']) }}" method="POST" style="padding:20px;">
-            @csrf
-            <div style="display:flex;gap:12px;padding:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);border-radius:14px;margin-bottom:14px;">
-                <img src="{{ $product['gambar_url'] ?? \App\Support\AssetUrl::product($product['gambar'] ?? null) }}" alt="{{ $product['nama'] }}" style="width:74px;height:74px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.08);flex-shrink:0;">
-                <div style="min-width:0;">
-                    <p style="color:#f5efe2;font-weight:800;font-size:.94rem;margin-bottom:4px;overflow-wrap:anywhere;">{{ $product['nama'] }}</p>
-                    <p style="color:#d7b957;font-size:.82rem;font-weight:800;">{{ $productCode }}</p>
-                    <p style="color:rgba(255,255,255,.5);font-size:.8rem;margin-top:3px;">Rp{{ number_format($hargaDiskon, 0, ',', '.') }}</p>
-                </div>
-            </div>
-
-            <label for="productQuestion" style="display:block;color:rgba(255,255,255,.68);font-size:.84rem;font-weight:700;margin-bottom:8px;">Pertanyaan</label>
-            <textarea id="productQuestion" name="question" rows="4" maxlength="600" placeholder="Contoh: ukuran M masih tersedia? Bahannya adem tidak?"
-                      style="width:100%;padding:12px 14px;background:#141414;border:1px solid rgba(255,255,255,.1);border-radius:12px;color:#fff;font-size:.88rem;line-height:1.5;outline:none;resize:vertical;font-family:inherit;"
-                      onfocus="this.style.borderColor='rgba(201,168,76,.55)';"
-                      onblur="this.style.borderColor='rgba(255,255,255,.1)';"></textarea>
-
-            <div style="display:flex;gap:10px;margin-top:16px;">
-                <button type="button" id="btnCancelAskProduct"
-                        style="flex:1;padding:12px 14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;color:rgba(255,255,255,.62);font-weight:800;cursor:pointer;">
-                    Batal
-                </button>
-                <button type="submit"
-                        style="flex:1.4;padding:12px 14px;background:linear-gradient(135deg,#c9a84c,#a8832d);border:none;border-radius:12px;color:#111;font-weight:900;cursor:pointer;">
-                    Kirim ke Admin
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
-
 {{-- Size Guide Modal --}}
 <div id="sizeGuideModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);z-index:100;align-items:center;justify-content:center;padding:18px;">
     <div style="width:min(550px, 100%);background:#1c1c1c;border:1px solid rgba(201,168,76,.28);border-radius:18px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.65);display:flex;flex-direction:column;max-height:90vh;">
@@ -442,22 +397,6 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const askProductModal = document.getElementById('askProductModal');
-    const openAskProduct = () => {
-        askProductModal.style.display = 'flex';
-        document.getElementById('productQuestion')?.focus();
-    };
-    const closeAskProduct = () => {
-        askProductModal.style.display = 'none';
-    };
-
-    document.getElementById('btnAskProduct')?.addEventListener('click', openAskProduct);
-    document.getElementById('btnCloseAskProduct')?.addEventListener('click', closeAskProduct);
-    document.getElementById('btnCancelAskProduct')?.addEventListener('click', closeAskProduct);
-    askProductModal?.addEventListener('click', function(event) {
-        if (event.target === askProductModal) closeAskProduct();
-    });
-
     document.getElementById('btnAddToCart').addEventListener('click', function() {
         const variant = document.querySelector('input[name="variant"]:checked');
         if (!variant) { alert('Pilih jenis lengan dan ukuran terlebih dahulu.'); return; }

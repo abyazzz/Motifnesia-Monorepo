@@ -23,8 +23,8 @@ if (in_array('--check', $argv, true)) {
     exit;
 }
 
-foreach (['customer', 'finance', 'kasir', 'gudang', 'owner'] as $name) {
-    $role = $name === 'customer' ? 'customer' : 'admin';
+foreach (['customer', 'finance', 'kasir', 'gudang', 'owner', 'customer_chat'] as $name) {
+    $role = str_starts_with($name, 'customer') ? 'customer' : 'admin';
     $user = User::create([
         'name' => $name,
         'full_name' => ucfirst($name).' Browser Test',
@@ -35,7 +35,7 @@ foreach (['customer', 'finance', 'kasir', 'gudang', 'owner'] as $name) {
         'account_status' => 'active',
     ]);
 
-    if ($role === 'customer') {
+    if ($name === 'customer') {
         UserAddress::create([
             'user_id' => $user->id, 'recipient_name' => 'Browser Test', 'phone_number' => '081234567891',
             'label' => 'Alamat uji', 'address_line' => 'Jalan Batik Nomor 10', 'province' => 'DIY',
@@ -45,7 +45,7 @@ foreach (['customer', 'finance', 'kasir', 'gudang', 'owner'] as $name) {
 }
 
 $product = Produk::create([
-    'nama_produk' => 'Batik Browser Test', 'harga' => 150000, 'kategori' => 'Pria',
+    'nama_produk' => 'Batik Browser Test', 'harga' => 200000, 'harga_diskon' => 150000, 'diskon_persen' => 25, 'kategori' => 'Pria',
     'ukuran' => 'M', 'is_active' => true,
 ]);
 

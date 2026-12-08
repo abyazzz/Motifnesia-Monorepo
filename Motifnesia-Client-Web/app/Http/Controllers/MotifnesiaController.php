@@ -21,7 +21,6 @@ class MotifnesiaController
     private const ADMIN_PAGES = [
         'admin.payments.index' => ['is-finance', 'admin/order-status', 'admin.pages.orderStatus'],
         'admin.packing.index' => ['is-gudang', 'admin/order-status', 'admin.pages.packing'],
-        'admin.warehouse-reports.index' => ['is-gudang', 'admin/warehouse', 'admin.pages.warehouse.reports'],
     ];
 
     public function __invoke(Request $request, MotifnesiaApi $api)
@@ -49,9 +48,6 @@ class MotifnesiaController
             'customer.checkout.index', 'customer.checkout.store' => 'checkout/midtrans',
             default => $adminPage[1] ?? $request->path(),
         };
-        if ($name === 'admin.warehouse-reports.index' && $request->query('tab') === 'procurements') {
-            $path = 'admin/stock-procurements';
-        }
 
         if ($name === 'home' || isset(self::AUTH_VIEWS[$name])) {
             if ($token) {
@@ -104,8 +100,10 @@ class MotifnesiaController
         if ($response->successful() && $name === 'auth.doLogin') {
             $session->regenerate();
             $session->put('motifnesia_token', $payload['token']);
+            $chat = $session->pull('motifnesia_chat_intended');
+            $viewer = $payload['viewer'] ?? [];
 
-            return redirect($this->viewerHome($payload['viewer'] ?? []))
+            return redirect(($viewer['role'] ?? null) === 'customer' && $chat ? $chat : $this->viewerHome($viewer))
                 ->with('success', $payload['message'] ?? 'Berhasil login!');
         }
 
@@ -135,10 +133,16 @@ class MotifnesiaController
         }
 
         if ($response->unauthorized()) {
+            if ($name === 'customer.chat.index') {
+                $session->put('motifnesia_chat_intended', route('customer.chat.index', $request->only('product_id'), absolute: false));
+            }
             return redirect()->route('auth.login')->with('error', $payload['message']);
         }
 
         $target = MotifnesiaApi::localPath($payload['redirect'] ?? null);
+        if ($response->unprocessableEntity() && in_array($name, ['admin.reports.sales', 'admin.reports.export', 'admin.warehouse-reports.index'], true)) {
+            $target = route($name === 'admin.reports.export' ? 'admin.reports.sales' : $name, absolute: false);
+        }
         if ($name === 'admin.stock-procurements.store' && $response->successful() && isset($payload['flash']['success'])) {
             $target = route('admin.stock-procurements.index', absolute: false);
         }

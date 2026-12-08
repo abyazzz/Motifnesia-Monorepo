@@ -42,7 +42,7 @@ class Chat extends Model
      */
     public function messages()
     {
-        return $this->hasMany(ChatMessage::class)->orderBy('created_at', 'asc');
+        return $this->hasMany(ChatMessage::class)->orderBy('id');
     }
 
     /**

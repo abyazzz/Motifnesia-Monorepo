@@ -18,7 +18,7 @@ mixin AddressCards<T extends ApiPage> on ApiPageState<T> {
                 onPressed: () => prompt(
                   'Tambah alamat',
                   '/profile/addresses',
-                  _addressFields({}),
+                  addressFields({}),
                 ),
               )
             : null,
@@ -54,7 +54,7 @@ mixin AddressCards<T extends ApiPage> on ApiPageState<T> {
                   () => prompt(
                     'Ubah alamat',
                     '/profile/addresses/${idOf(address)}/update',
-                    _addressFields(address),
+                    addressFields(address),
                   ),
                 ),
                 if (!truth(address['is_primary']))
@@ -80,7 +80,7 @@ mixin AddressCards<T extends ApiPage> on ApiPageState<T> {
     ];
   }
 
-  List<FormFieldSpec> _addressFields(Json address) => [
+  List<FormFieldSpec> addressFields(Json address) => [
     for (final field in const {
       'label': 'Label alamat',
       'recipient_name': 'Nama penerima',

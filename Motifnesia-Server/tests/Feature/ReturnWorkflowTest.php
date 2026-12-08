@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\MembershipReward;
 use App\Models\MetodePembayaran;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -15,6 +16,7 @@ use Database\Seeders\MetodePengirimanSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class ReturnWorkflowTest extends TestCase
@@ -63,6 +65,14 @@ class ReturnWorkflowTest extends TestCase
         $this->assertSame(ProductReturn::REJECTED, $return->fresh()->return_stage);
         $this->assertStock($item->produk, 5, 5, 0);
         $this->assertDatabaseHas('stock_movements', ['reference_type' => ProductReturn::class, 'reference_id' => $return->id, 'movement_type' => 'return_released']);
+        $this->assertDatabaseMissing('stock_movements', ['reference_id' => $return->id, 'movement_type' => 'return_restocked']);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $kasir->id, 'link' => '/admin/returns',
+            'message' => 'Paket retur sudah diterima dan diperiksa Gudang. Ditolak',
+        ]);
+        $this->getJson('/api/v1/admin/warehouse-reports')->assertOk()
+            ->assertJsonPath('data.inspections.items.0.fields.received_qty', 1)
+            ->assertJsonPath('data.inspections.items.0.fields.restocked', false);
     }
 
     public function test_customer_selects_a_same_price_product_and_warehouse_dispatches_it_exactly_once(): void
@@ -80,6 +90,12 @@ class ReturnWorkflowTest extends TestCase
         $this->assertStock($item->produk, 0, 0, 0);
         $this->as($buyer)->getJson('/api/v1/returns')->assertOk()
             ->assertJsonPath('data.returns.items.0.fields.return_stage', ProductReturn::CHOICE);
+        $detail = '/api/v1/returns/'.$return->id;
+        $this->as(User::factory()->create())->getJson($detail)->assertNotFound();
+        $this->as($buyer)->getJson($detail)->assertOk()
+            ->assertJsonPath('data.return.fields.return_stage', ProductReturn::CHOICE)
+            ->assertJsonPath('data.alternatives.items.0.fields.produk_id', $alternative->id);
+
 
         $selection = '/api/v1/returns/'.$return->id.'/resolution';
         $this->as($buyer)->postJson($selection, ['decision' => 'exchange', 'variant_id' => $moreExpensive->sizeStocks()->where('stok', '>', 0)->value('id')])->assertUnprocessable();
@@ -105,9 +121,15 @@ class ReturnWorkflowTest extends TestCase
 
     public function test_refund_fallback_waits_for_inspection_and_preserves_private_transfer_evidence(): void
     {
+        $this->travelTo(Carbon::parse('2026-12-08 00:30', 'Asia/Jakarta'));
         $item = $this->purchasedItem($this->product('Varian habis', 50000, 0));
         $buyer = $item->order->user;
         $buyer->update(['reward_points' => 2]);
+        $voucher = $buyer->rewardRedemptions()->create([
+            'reward_id' => MembershipReward::firstOrFail()->id, 'voucher_code' => 'VOUCHER-UJI',
+            'points_used' => 100, 'status' => 'used', 'used_at' => now()->subDay(), 'expires_at' => now()->subHour(),
+        ]);
+        $item->order->update(['membership_redemption_id' => $voucher->id]);
         $buyer->pointTransactions()->create(['order_id' => $item->order_id, 'type' => 'earn', 'points' => 9]);
         $return = $this->submit($item);
         $kasir = $this->admin('kasir');
@@ -119,7 +141,7 @@ class ReturnWorkflowTest extends TestCase
         $this->assertSame('90000.00', $return->fresh()->refund_amount);
 
         $refund = '/api/v1/admin/refunds/'.$return->id;
-        $data = fn () => ['refund_proof' => $this->photos(1)[0], 'refund_reference' => 'TF-UJI', 'refunded_at' => today()->toDateString()];
+        $data = fn () => ['refund_proof' => $this->photos(1)[0], 'refund_reference' => 'TF-UJI', 'refunded_at' => today('Asia/Jakarta')->toDateString()];
         $this->as($finance)->post($refund, $data())->assertUnprocessable();
         $this->courier($return, $buyer);
         $this->inspect($return, $gudang, 'accept', 2)->assertOk();
@@ -128,6 +150,8 @@ class ReturnWorkflowTest extends TestCase
         $this->as($finance)->post($refund, $data())->assertUnprocessable();
         $this->assertSame(ProductReturn::REFUNDED, $return->fresh()->return_stage);
         $this->assertSame(0, $buyer->fresh()->reward_points);
+        $this->assertSame('active', $voucher->fresh()->status);
+        $this->assertTrue($voucher->fresh()->expires_at->isFuture());
         $this->assertDatabaseHas('point_transactions', ['order_id' => $item->order_id, 'type' => 'refund_reversal', 'points' => -2]);
         $this->assertSame(1, $buyer->pointTransactions()->where('type', 'refund_reversal')->count());
 

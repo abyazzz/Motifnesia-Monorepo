@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\MidtransUnavailable;
+use App\Models\MembershipPurchase;
 use App\Models\Order;
 use App\Services\MidtransPaymentService;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,8 @@ class MidtransNotificationController
         try {
             abort_unless($midtrans->hasValidSignature($notification), 403, 'Tanda tangan Midtrans tidak valid.');
 
-            $order = Order::where('order_number', $notification['order_id'])
+            $type = str_starts_with($notification['order_id'], 'MEM-') ? MembershipPurchase::class : Order::class;
+            $order = $type::where('order_number', $notification['order_id'])
                 ->whereNotNull('midtrans_channel')->whereNotNull('midtrans_snap_token')->first();
             if ($order) {
                 if (MidtransPaymentService::amountInRupiah($notification['gross_amount']) !== MidtransPaymentService::amountInRupiah($order->total_bayar)) {

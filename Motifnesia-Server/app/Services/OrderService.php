@@ -49,6 +49,7 @@ class OrderService
                 'voucher_discount' => $checkoutData['voucher_discount'] ?? 0,
                 'membership_tier' => $checkoutData['membership_tier'] ?? null,
                 'membership_tier_discount' => $checkoutData['membership_tier_discount'] ?? 0,
+                'membership_points_award' => $checkoutData['membership_points_award'] ?? null,
             ]);
             
             Log::info('Order created:', ['order_id' => $order->id]);
@@ -78,7 +79,7 @@ class OrderService
             $order = Order::whereKey($orderId)->lockForUpdate()->first();
             if (! $order || $order->paid_at
                 || ! in_array($order->payment_status, [Order::PAYMENT_PENDING, 'waiting_verification', 'rejected'], true)
-                || ! $order->payment_deadline_at?->lessThanOrEqualTo(now())
+                || (! $midtransClosed && ! $order->payment_deadline_at?->lessThanOrEqualTo(now()))
                 || ($order->hasMidtransSession() && ! $midtransClosed)
                 || $order->inventory_status === Order::INVENTORY_DISPATCHED) {
                 return false;
@@ -87,7 +88,7 @@ class OrderService
             $order->update(['payment_status' => 'expired']);
             $this->stock->release($order);
 
-            $order->membershipRedemption()->update(['status' => 'active', 'used_at' => null]);
+            UserRewardRedemption::restoreForOrder($order);
             OrderStatusHistory::create([
                 'order_id' => $order->id,
                 'delivery_status_id' => $order->delivery_status_id,
@@ -174,7 +175,7 @@ class OrderService
         }
 
         $multiplier = $order->user->getTierPointsMultiplier();
-        $points = (int) floor(((float) $order->total_bayar) / 10000 * $multiplier);
+        $points = $order->membership_points_award ?? (int) floor(((float) $order->total_bayar) / 10000 * $multiplier);
 
         if ($points <= 0) {
             return;
@@ -182,7 +183,7 @@ class OrderService
 
         $order->user->addRewardPoints(
             $points,
-            'Reward dari transaksi #' . $order->id . ' (Multiplier Tier ' . $multiplier . 'x)',
+            'Poin dari pesanan '.$order->order_number,
             $order->id
         );
     }
@@ -198,7 +199,7 @@ class OrderService
             ->lockForUpdate()
             ->first();
 
-        if (! $redemption || $redemption->status !== 'active' || $redemption->used_at) {
+        if (! $redemption || $redemption->status !== 'active' || $redemption->used_at || $redemption->hasExpired()) {
             throw new \DomainException('Voucher membership sudah digunakan atau tidak valid.');
         }
 

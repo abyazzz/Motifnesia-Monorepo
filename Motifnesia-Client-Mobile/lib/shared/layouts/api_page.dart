@@ -4,9 +4,11 @@ import 'package:motifnesia_mobile/app/routes/navigation.dart';
 import 'package:motifnesia_mobile/core/api/api_contract.dart';
 import 'package:motifnesia_mobile/core/api/motifnesia_api.dart';
 import 'package:motifnesia_mobile/core/session/session_controller.dart';
+import 'package:motifnesia_mobile/shared/forms/form_dialog.dart';
 import 'package:motifnesia_mobile/shared/forms/form_view.dart';
 import 'package:motifnesia_mobile/shared/layouts/app_scaffold.dart';
 import 'package:motifnesia_mobile/shared/widgets/layout_blocks.dart';
+import 'package:motifnesia_mobile/shared/widgets/photo_gallery.dart';
 
 abstract class ApiPage extends StatefulWidget {
   const ApiPage(this.arguments, {super.key});
@@ -16,6 +18,23 @@ abstract class ApiPage extends StatefulWidget {
 
 abstract class ApiPageState<T extends ApiPage> extends State<T> {
   Widget buildContent();
+
+  Widget layoutContent(Widget content) => RefreshIndicator(
+    onRefresh: reload,
+    child: ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      children: [
+        if (busy) const LinearProgressIndicator(),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: content,
+          ),
+        ),
+      ],
+    ),
+  );
 
   late Map<String, String> query = {...uri.queryParameters};
   late Future<Json> response = _fetch();
@@ -32,6 +51,10 @@ abstract class ApiPageState<T extends ApiPage> extends State<T> {
     final payload = await api.get(apiPath, query: query);
     if (mounted) session.updateViewer(payload['viewer']);
     final redirect = clientPath(payload['redirect']);
+    final error = text(asMap(payload['flash'])['error']);
+    if (error.isNotEmpty && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => feedback(error));
+    }
     if (redirect != null && redirect != '/' && redirect != path) {
       if (mounted) Navigator.of(context).pushReplacementNamed(redirect);
       return {};
@@ -66,6 +89,7 @@ abstract class ApiPageState<T extends ApiPage> extends State<T> {
     Map<String, Attachment> files = const {},
     bool follow = false,
     bool refresh = true,
+    VoidCallback? onSuccess,
   }) async {
     if (busy) return;
     setState(() => busy = true);
@@ -82,6 +106,7 @@ abstract class ApiPageState<T extends ApiPage> extends State<T> {
         await Navigator.of(context).pushNamed(next);
       }
       if (mounted && refresh) await reload();
+      if (mounted) onSuccess?.call();
     } on ApiFailure catch (error) {
       if (!mounted) return;
       feedback(error.message);
@@ -98,15 +123,16 @@ abstract class ApiPageState<T extends ApiPage> extends State<T> {
     String method = 'POST',
     Json extra = const {},
     bool follow = false,
+    String label = 'Simpan',
+    IconData? icon,
     String? Function(Json)? validate,
   }) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
+    await showFormDialog<void>(
+      context,
+      title: title,
+      icon: icon,
       builder: (sheet) => FormView(
-        title: title,
+        label: label,
         fields: fields,
         onSubmit: (values, files) async {
           final message = validate?.call(values);
@@ -167,6 +193,7 @@ abstract class ApiPageState<T extends ApiPage> extends State<T> {
     String method = 'POST',
     Json extra = const {},
     bool follow = true,
+    String? Function(Json)? destination,
     Widget Function(Json)? summary,
   }) {
     return FormView(
@@ -187,7 +214,9 @@ abstract class ApiPageState<T extends ApiPage> extends State<T> {
         feedback(
           text(result['message'], text(asMap(result['flash'])['success'])),
         );
-        final next = clientPath(result['redirect_url'] ?? result['redirect']);
+        final next =
+            destination?.call(result) ??
+            clientPath(result['redirect_url'] ?? result['redirect']);
         if (follow && next != null && next != path && next != '/') {
           Navigator.of(context).pushReplacementNamed(next);
         } else {
@@ -255,72 +284,24 @@ abstract class ApiPageState<T extends ApiPage> extends State<T> {
               );
             }
             data = snapshot.data ?? {};
-            return RefreshIndicator(
-              onRefresh: reload,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                children: [
-                  if (busy) const LinearProgressIndicator(),
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1100),
-                      child: buildContent(),
-                    ),
-                  ),
-                ],
-              ),
-            );
+            return layoutContent(buildContent());
           },
         ),
       ),
     );
   }
 
-  Future<void> openProof(String endpoint, String title) async {
-    try {
-      final bytes = await api.download(endpoint);
-      if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (dialog) => Dialog(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  title: Text(title),
-                  trailing: IconButton(
-                    tooltip: 'Tutup',
-                    onPressed: () => Navigator.pop(dialog),
-                    icon: const Icon(Icons.close),
-                  ),
-                ),
-                Flexible(child: InteractiveViewer(child: Image.memory(bytes))),
-              ],
-            ),
-          ),
-        ),
-      );
-    } on ApiFailure catch (error) {
-      feedback(error.message);
-    }
-  }
+  Future<void> openProof(String endpoint, String title) =>
+      openProofGallery([endpoint], title);
 
-  Widget filter(String label, String key, Map<String, String> choices) =>
-      DropdownButtonFormField<String>(
-        key: ValueKey('$key:${query[key]}'),
-        value: choices.containsKey(query[key])
-            ? query[key]
-            : choices.keys.firstOrNull,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: label),
-        items: [
-          for (final choice in choices.entries)
-            DropdownMenuItem(value: choice.key, child: Text(choice.value)),
-        ],
-        onChanged: (value) =>
-            reload(filters: {...query, key: value ?? '', 'page': '1'}),
+  Future<void> openProofGallery(List<String> endpoints, String title) =>
+      showPhotoGallery(
+        context,
+        count: endpoints.length,
+        title: title,
+        photo: (index) => ProofImage(
+          key: ValueKey(endpoints[index]),
+          load: () => api.download(endpoints[index]),
+        ),
       );
 }

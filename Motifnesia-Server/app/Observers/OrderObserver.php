@@ -5,6 +5,7 @@ namespace App\Observers;
 use App\Models\Order;
 use App\Models\Notification;
 use App\Models\Produk;
+use App\Services\AdminNotification;
 use App\Support\WebApi\FrontendUrl;
 
 class OrderObserver
@@ -14,17 +15,6 @@ class OrderObserver
      */
     public function created(Order $order)
     {
-        // Notifikasi untuk admin
-        Notification::create([
-            'user_id' => null, // Untuk admin
-            'type' => 'order',
-            'title' => 'Pesanan Baru #' . $order->id,
-            'message' => 'Pesanan baru dari ' . $order->user->name . ' dengan total Rp ' . number_format($order->total_bayar, 0, ',', '.'),
-            'link' => '/admin/order-status',
-            'priority' => 'important',
-            'is_read' => false,
-        ]);
-
         // Notifikasi untuk customer
         Notification::create([
             'user_id' => $order->user_id,
@@ -42,6 +32,18 @@ class OrderObserver
      */
     public function updated(Order $order)
     {
+        if ($order->wasChanged('payment_status')) {
+            if ($order->payment_status === 'verified') {
+                AdminNotification::send('order', 'Pembayaran pesanan berhasil',
+                    'Pembayaran pesanan '.$order->order_number.' sudah dikonfirmasi.',
+                    FrontendUrl::path('admin.orders.status'), AdminNotification::ALL, 'important', ['order_id' => $order->id]);
+            } elseif (in_array($order->payment_status, ['waiting_verification', Order::PAYMENT_REVIEW], true)) {
+                AdminNotification::send('order', 'Pembayaran perlu ditinjau',
+                    'Finance perlu memeriksa pembayaran pesanan '.$order->order_number.'.',
+                    FrontendUrl::path('admin.orders.status'), ['finance', 'owner'], 'important', ['order_id' => $order->id]);
+            }
+        }
+
         // Jika status pengiriman berubah
         if ($order->isDirty('delivery_status_id')) {
             // Load relasi deliveryStatus jika belum di-load
@@ -60,16 +62,11 @@ class OrderObserver
                 $priority = 'info';
             }
 
-            // Notifikasi untuk admin
-            Notification::create([
-                'user_id' => null,
-                'type' => 'order',
-                'title' => 'Status Pesanan Berubah #' . $order->id,
-                'message' => 'Status pengiriman pesanan #' . $order->id . ' menjadi: ' . $statusName,
-                'link' => '/admin/order-status',
-                'priority' => $priority,
-                'is_read' => false,
-            ]);
+            if (in_array((int) $order->delivery_status_id, [(int) config('order.delivery_status.in_transit'), (int) config('order.delivery_status.delivered')], true)) {
+                AdminNotification::send('order', 'Pengiriman pesanan diperbarui',
+                    'Pesanan '.$order->order_number.' berstatus '.$statusName.'.',
+                    FrontendUrl::path('admin.orders.status'), ['kasir', 'owner'], $priority, ['order_id' => $order->id]);
+            }
 
             // Midtrans settlement sends its own payment notification for the move to processing.
             if (! ($order->midtrans_channel && (int) $order->delivery_status_id === (int) config('order.delivery_status.processing'))) {

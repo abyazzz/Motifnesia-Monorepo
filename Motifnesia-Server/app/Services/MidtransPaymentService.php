@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Exceptions\MidtransUnavailable;
+use App\Models\MembershipPurchase;
 use App\Models\MetodePembayaran;
 use App\Models\Notification;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
+use App\Models\User;
 use App\Support\WebApi\FrontendUrl;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\Client\ConnectionException;
@@ -42,24 +44,24 @@ class MidtransPaymentService
         return (int) $value;
     }
 
-    public function start(Order $order): string
+    public function start(Order|MembershipPurchase $order): array
     {
         if (! $this->configured()) {
             throw new MidtransUnavailable('Pembayaran Midtrans Sandbox belum tersedia.');
         }
 
         return DB::transaction(function () use ($order) {
-            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $order = $order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             $amount = self::amountInRupiah($order->total_bayar);
             if (! in_array($order->midtrans_channel, [MetodePembayaran::MIDTRANS_MANDIRI, MetodePembayaran::MIDTRANS_QRIS], true)
                 || $order->payment_status !== Order::PAYMENT_PENDING
-                || $order->inventory_status !== Order::INVENTORY_RESERVED
+                || ($order instanceof Order && $order->inventory_status !== Order::INVENTORY_RESERVED)
                 || ! $order->payment_deadline_at?->isFuture() || $amount === null) {
                 throw ValidationException::withMessages(['order_id' => 'Pesanan ini tidak dapat dibayar melalui Midtrans.']);
             }
 
             if ($order->hasMidtransSession()) {
-                return $order->midtrans_snap_token;
+                return $this->snapSession($order->midtrans_snap_token, $order->midtrans_snap_url);
             }
 
             $remainingSeconds = $order->payment_deadline_at->getTimestamp() - now()->getTimestamp();
@@ -81,20 +83,33 @@ class MidtransPaymentService
                     'duration' => Order::PAYMENT_WINDOW_MINUTES,
                 ],
                 'page_expiry' => ['unit' => 'minutes', 'duration' => $pageMinutes],
-                'callbacks' => ['finish' => FrontendUrl::to('customer.payment.index', ['order' => $order->id])],
+                'callbacks' => ['finish' => $order instanceof MembershipPurchase
+                    ? FrontendUrl::to('customer.membership.payment', ['purchase' => $order->id])
+                    : FrontendUrl::to('customer.payment.index', ['order' => $order->id])],
             ]);
             $token = $response->json('token');
             if (! $response->created() || ! is_string($token) || $token === '') {
                 throw $this->unexpectedResponse($order, $response);
             }
 
+            $url = $response->json('redirect_url');
+            $url = is_string($url) && str_starts_with($url, 'https://app.sandbox.midtrans.com/snap/') ? $url : null;
             $order->update([
+                'midtrans_snap_url' => $url,
                 'midtrans_snap_token' => $token,
                 'midtrans_page_expires_at' => now()->addMinutes($pageMinutes),
             ]);
 
-            return $token;
+            return $this->snapSession($token, $url);
         });
+    }
+
+    private function snapSession(string $token, ?string $url): array
+    {
+        return [
+            'snap_token' => $token,
+            'snap_url' => $url ?? 'https://app.sandbox.midtrans.com/snap/v2/vtweb/'.rawurlencode($token),
+        ];
     }
 
     public function hasValidSignature(array $notification): bool
@@ -117,7 +132,7 @@ class MidtransPaymentService
     }
 
     /** Returns true when reconciliation releases an expired reservation. */
-    public function reconcile(Order $order, bool $fromNotification = false): bool
+    public function reconcile(Order|MembershipPurchase $order, bool $fromNotification = false): bool
     {
         if (! $order->hasMidtransSession() || $order->paid_at
             || in_array($order->payment_status, ['verified', Order::PAYMENT_REVIEW], true)) {
@@ -132,7 +147,7 @@ class MidtransPaymentService
             }
             // A Snap page can exist before Midtrans has a transaction to report.
             return $order->midtrans_page_expires_at?->lessThanOrEqualTo(now())
-                && $this->orders->expirePayment($order->id, midtransClosed: true);
+                && $this->expireClosedPayment($order);
         }
 
         $transaction = $response->json();
@@ -145,8 +160,8 @@ class MidtransPaymentService
             throw $this->unexpectedResponse($order, $response);
         }
 
-        if (in_array($transaction['transaction_status'], ['expire', 'cancel'], true)) {
-            return $this->orders->expirePayment($order->id, midtransClosed: true);
+        if (in_array($transaction['transaction_status'], ['expire', 'cancel', 'deny'], true)) {
+            return $this->expireClosedPayment($order);
         }
 
         if ($transaction['transaction_status'] === 'settlement') {
@@ -163,10 +178,54 @@ class MidtransPaymentService
             } catch (InvalidFormatException) {
                 throw $this->unexpectedResponse($order, $response);
             }
-            $this->settle($order, $transactionId, $settledAt);
+            if ($order instanceof MembershipPurchase) {
+                $this->settleMembership($order, $transactionId, $settledAt ?? now());
+            } else {
+                $this->settle($order, $transactionId, $settledAt);
+            }
         }
 
         return false;
+    }
+
+    private function expireClosedPayment(Order|MembershipPurchase $order): bool
+    {
+        if ($order instanceof Order) {
+            return $this->orders->expirePayment($order->id, midtransClosed: true);
+        }
+
+        return (bool) MembershipPurchase::whereKey($order->id)
+            ->where('payment_status', 'pending')->update(['payment_status' => 'expired']);
+    }
+
+    private function settleMembership(MembershipPurchase $purchase, string $transactionId, Carbon $paidAt): void
+    {
+        DB::transaction(function () use ($purchase, $transactionId, $paidAt) {
+            User::whereKey($purchase->user_id)->lockForUpdate()->firstOrFail();
+            $purchase = MembershipPurchase::lockForUpdate()->findOrFail($purchase->id);
+            if ($purchase->paid_at) {
+                return;
+            }
+
+            $paidAt = $paidAt->copy()->timezone(config('app.timezone'));
+            $last = MembershipPurchase::where('user_id', $purchase->user_id)
+                ->where('payment_status', 'verified')->where('ends_at', '>', $paidAt)->latest('ends_at')->first();
+
+            $startsAt = $last?->ends_at ?? $paidAt;
+            $purchase->update([
+                'paid_at' => $paidAt, 'payment_number' => $transactionId, 'payment_status' => 'verified',
+                'starts_at' => $startsAt, 'ends_at' => $startsAt->copy()->addDays($purchase->duration_days),
+            ]);
+            Notification::create([
+                'user_id' => $purchase->user_id,
+                'type' => 'membership_registered',
+                'title' => 'Pembayaran paket membership berhasil',
+                'message' => $purchase->plan_name.' berlaku dari '.$startsAt->format('d/m/Y').' sampai '.$purchase->ends_at->format('d/m/Y').'.',
+                'link' => FrontendUrl::to('customer.membership.index'),
+                'priority' => 'important',
+                'is_read' => false,
+            ]);
+        }, 3);
     }
 
     private function settle(Order $order, string $transactionId, ?Carbon $settledAt): void
@@ -243,7 +302,7 @@ class MidtransPaymentService
         }
     }
 
-    private function unexpectedResponse(Order $order, Response $response): MidtransUnavailable
+    private function unexpectedResponse(Order|MembershipPurchase $order, Response $response): MidtransUnavailable
     {
         Log::warning('Respons Midtrans tidak dapat diproses.', [
             'order_id' => $order->id,

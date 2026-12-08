@@ -3,15 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ChatBroadcast;
 use App\Models\MembershipReward;
 use App\Models\Notification;
 use App\Models\PointTransaction;
 use App\Models\User;
 use App\Services\AuditLogService;
-use App\Services\MemberNotificationService;
+use App\Services\LiveChat;
 use App\Support\WebApi\FrontendUrl;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -76,6 +78,15 @@ class MembershipController extends Controller implements HasMiddleware
             ->with('success', 'Status member berhasil diperbarui.');
     }
 
+    public function pointsHistory(int $id)
+    {
+        $member = User::where('is_member', true)->findOrFail($id);
+        Gate::authorize('manage-customer-account', $member);
+        $transactions = $member->pointTransactions()->latest('id')->paginate(25);
+
+        return $this->page('admin.pages.memberships.points', compact('member', 'transactions'));
+    }
+
     public function adjustPoints(Request $request, $id)
     {
         $validated = $request->validate([
@@ -86,11 +97,15 @@ class MembershipController extends Controller implements HasMiddleware
         $member = User::findOrFail($id);
         Gate::authorize('manage-customer-account', $member);
         $delta = (int) $validated['points'];
-        $description = $validated['description'] ?: 'Penyesuaian poin oleh admin';
+        $description = $validated['description'] ?? 'Penyesuaian poin oleh admin';
 
         DB::transaction(function () use ($member, $delta, $description) {
             $lockedMember = User::whereKey($member->id)->lockForUpdate()->firstOrFail();
-            $lockedMember->reward_points = max(0, (int) $lockedMember->reward_points + $delta);
+            $balance = (int) $lockedMember->reward_points + $delta;
+            if (! $lockedMember->is_member || $balance < 0 || $balance > 2147483647) {
+                throw ValidationException::withMessages(['points' => 'Penyesuaian poin di luar saldo yang dapat disimpan.']);
+            }
+            $lockedMember->reward_points = $balance;
             $lockedMember->save();
 
             PointTransaction::create([
@@ -193,61 +208,28 @@ class MembershipController extends Controller implements HasMiddleware
 
     public function broadcastForm()
     {
-        $members = User::where('is_member', true)
-            ->where('membership_status', 'active')
-            ->orderBy('full_name')
-            ->orderBy('name')
-            ->paginate(20);
-
-        $broadcastMessage = session('broadcast_message', '');
-        $broadcastCaption = session('broadcast_caption', '');
-
         return $this->page('admin.pages.memberships.broadcast', [
-            'members' => $members,
-            'broadcastMessage' => $broadcastMessage,
-            'broadcastCaption' => $broadcastCaption,
+            'recipientCount' => LiveChat::customers()->count(),
+            'requestId' => (string) Str::uuid(),
+            'broadcasts' => ChatBroadcast::latest('id')->paginate(15),
             'activePage' => 'membership-broadcast',
         ]);
     }
 
-    public function broadcast(Request $request, MemberNotificationService $notifier)
+    public function broadcast(Request $request, LiveChat $chat)
     {
         $validated = $request->validate([
+            'request_id' => ['nullable', 'uuid'],
             'title' => ['required', 'string', 'max:255'],
             'message' => ['required', 'string', 'max:2000'],
             'caption' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $members = User::where('is_member', true)
-            ->where('membership_status', 'active')
-            ->get();
-
-        $emailsSent = 0;
-        $caption = $validated['caption'] ?: 'Promo khusus ini dikirim otomatis melalui email untuk member aktif Motifnesia.';
-
-        DB::transaction(function () use ($members, $validated, $caption, $notifier, &$emailsSent) {
-            foreach ($members as $member) {
-                $result = $notifier->sendVoucherNotice($member, $validated['title'], $validated['message'], FrontendUrl::to('customer.membership.index'), [
-                    'type' => 'member_special_promo',
-                    'caption' => $caption,
-                    'broadcasted_at' => now()->toDateTimeString(),
-                ]);
-
-                if ($result['email_sent']) {
-                    $emailsSent++;
-                }
-            }
-        });
-
-        $mailer = config('mail.default');
-        $mailMessage = in_array($mailer, ['log', 'array'], true)
-            ? 'Mailer masih mode ' . $mailer . ', jadi email baru tercatat di log Laravel dan belum masuk inbox.'
-            : 'Email otomatis terkirim ke ' . $emailsSent . ' member.';
+        $validated['request_id'] ??= (string) Str::uuid();
+        $broadcast = $chat->broadcast($request->user()->id, $validated);
 
         return redirect(FrontendUrl::path('admin.membership-broadcast.index'))
-            ->with('success', 'Promo member berhasil diproses untuk ' . $members->count() . ' member aktif. ' . $mailMessage)
-            ->with('broadcast_message', $validated['message'])
-            ->with('broadcast_caption', $caption);
+            ->with('success', 'Promo tersimpan di live chat '.$broadcast->recipient_count.' pelanggan.');
     }
 
     private function validatedRewardData(Request $request): array
@@ -256,6 +238,7 @@ class MembershipController extends Controller implements HasMiddleware
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'points_required' => ['required', 'integer', 'min:1'],
+            'validity_days' => ['sometimes', 'required', 'integer', 'between:1,3650'],
             'discount_type' => ['required', Rule::in(['fixed', 'percent', 'free_shipping'])],
             'discount_value' => ['required', 'integer', 'min:0'],
             'max_discount_value' => ['nullable', 'numeric', 'min:0'],

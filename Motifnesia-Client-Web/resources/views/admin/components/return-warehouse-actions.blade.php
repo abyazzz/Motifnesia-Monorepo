@@ -16,7 +16,7 @@
             Keputusan pemeriksaan
             <select name="result" required class="mt-1 block w-full rounded-lg border border-white/10 bg-slate-900 p-2 text-white">
                 <option value="">Pilih hasil</option>
-                <option value="accept">Sesuai pengajuan, tidak masuk stok jual</option>
+                <option value="accept">Retur diterima, barang tidak masuk stok jual</option>
                 <option value="restock">Sesuai varian asli dan layak jual, masukkan ke stok</option>
                 <option value="reject">Tidak sesuai pengajuan, tolak retur</option>
             </select>

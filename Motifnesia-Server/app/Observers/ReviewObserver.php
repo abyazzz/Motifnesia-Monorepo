@@ -3,7 +3,7 @@
 namespace App\Observers;
 
 use App\Models\OrderReview;
-use App\Models\Notification;
+use App\Services\AdminNotification;
 use App\Support\WebApi\FrontendUrl;
 
 class ReviewObserver
@@ -23,15 +23,8 @@ class ReviewObserver
             $priority = 'important';
         }
 
-        // Buat notifikasi untuk review baru
-        Notification::create([
-            'user_id' => null, // Untuk admin
-            'type' => 'review',
-            'title' => 'Ulasan Baru: ' . $review->produk->nama_produk,
-            'message' => 'Rating ' . $review->rating . ' bintang dari ' . $review->user->name . ': "' . substr($comment, 0, 100) . (strlen($comment) > 100 ? '...' : '') . '"',
-            'link' => FrontendUrl::to('admin.reviews.index'),
-            'priority' => $priority,
-            'is_read' => false,
-        ]);
+        AdminNotification::send('review', 'Ulasan baru: '.$review->produk->nama_produk,
+            'Rating '.$review->rating.' bintang. '.\Illuminate\Support\Str::limit($comment, 100),
+            FrontendUrl::path('admin.reviews.show', $review->produk_id), ['kasir', 'owner'], $priority);
     }
 }

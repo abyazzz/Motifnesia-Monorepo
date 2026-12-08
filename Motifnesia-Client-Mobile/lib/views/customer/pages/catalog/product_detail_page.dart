@@ -4,11 +4,14 @@ import 'package:motifnesia_mobile/core/api/api_contract.dart';
 import 'package:motifnesia_mobile/core/api/motifnesia_api.dart';
 import 'package:motifnesia_mobile/core/catalog/product_sizes.dart';
 import 'package:motifnesia_mobile/shared/forms/form_view.dart';
+import 'package:motifnesia_mobile/shared/forms/form_dialog.dart';
 import 'package:motifnesia_mobile/shared/layouts/api_page.dart';
 import 'package:motifnesia_mobile/shared/widgets/action_controls.dart';
 import 'package:motifnesia_mobile/shared/widgets/layout_blocks.dart';
 import 'package:motifnesia_mobile/shared/widgets/metrics.dart';
 import 'package:motifnesia_mobile/shared/widgets/photo.dart';
+import 'package:motifnesia_mobile/shared/widgets/photo_gallery.dart';
+import 'package:motifnesia_mobile/views/customer/components/variant.dart';
 import 'package:motifnesia_mobile/views/customer/components/product_grid.dart';
 
 class ProductDetailPage extends ApiPage {
@@ -19,33 +22,66 @@ class ProductDetailPage extends ApiPage {
 }
 
 class _ProductDetailPageState extends ApiPageState<ProductDetailPage> {
-  String? size;
+  late String? size = uri.queryParameters['ukuran'];
+  late String? sleeve = uri.queryParameters['jenis_lengan'];
+  final gallery = PageController();
   int selectedPhoto = 0;
+
+  @override
+  void dispose() {
+    gallery.dispose();
+    super.dispose();
+  }
+
+  void _login() {
+    final destination = Uri(
+      path: path,
+      queryParameters: {
+        if (sleeve != null) 'jenis_lengan': sleeve!,
+        if (size != null) 'ukuran': size!,
+      },
+    );
+    openPage(
+      context,
+      Uri(
+        path: '/login',
+        queryParameters: {'next': destination.toString()},
+      ).toString(),
+    );
+  }
 
   @override
   Widget buildContent() {
     final product = asMap(data['product']);
     final code = idOf(product);
-    final photos = records(product['photos']);
+    final photos = records(
+      product['photos'],
+    ).map((photo) => photo['url']).toList();
+    if (photos.isEmpty) photos.add(productImage(product));
     final currentPhoto = selectedPhoto < photos.length ? selectedPhoto : 0;
-    final image = photos.isEmpty
-        ? productImage(product)
-        : photos[currentPhoto]['url'];
-    final variants = asMap(product['size_stocks']);
+    final variants = sleeveStocks(product, sleeve);
+    final currentStock = whole(variants[size]);
     final reviews = records(data['reviews']);
     final related = records(data['relatedProducts']);
     final discount = number(session.viewer['tier_discount']);
     return StackGroup([
-      GestureDetector(
-        onTap: () => showDialog<void>(
-          context: context,
-          builder: (dialog) => Dialog(
-            child: InteractiveViewer(
-              child: Photo(api, image, fit: BoxFit.contain),
+      AspectRatio(
+        aspectRatio: 1.22,
+        child: PageView.builder(
+          controller: gallery,
+          itemCount: photos.length,
+          onPageChanged: (index) => setState(() => selectedPhoto = index),
+          itemBuilder: (context, index) => GestureDetector(
+            onTap: () => showPhotoGallery(
+              context,
+              title: productName(product),
+              count: photos.length,
+              initial: index,
+              photo: (index) => Photo(api, photos[index], fit: BoxFit.contain),
             ),
+            child: Photo(api, photos[index], fit: BoxFit.contain),
           ),
         ),
-        child: AspectRatio(aspectRatio: 1.22, child: Photo(api, image)),
       ),
       if (photos.length > 1)
         Wrap(
@@ -53,7 +89,11 @@ class _ProductDetailPageState extends ApiPageState<ProductDetailPage> {
           children: [
             for (final (index, photo) in photos.indexed)
               OutlinedButton(
-                onPressed: () => setState(() => selectedPhoto = index),
+                onPressed: () => gallery.animateToPage(
+                  index,
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                ),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.all(4),
                   side: BorderSide(
@@ -65,7 +105,7 @@ class _ProductDetailPageState extends ApiPageState<ProductDetailPage> {
                 child: Semantics(
                   label: 'Lihat foto ${index + 1}',
                   selected: currentPhoto == index,
-                  child: Photo(api, photo['url'], width: 48, height: 48),
+                  child: Photo(api, photo, width: 48, height: 48),
                 ),
               ),
           ],
@@ -96,11 +136,30 @@ class _ProductDetailPageState extends ApiPageState<ProductDetailPage> {
         ),
       Block(
         child: StackGroup([
+          const PageHeading('Jenis lengan'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final entry in sleeveLabels.entries)
+                ChoiceChip(
+                  label: Text(entry.value),
+                  selected: sleeve == entry.key,
+                  onSelected: !sleeveAvailable(product, entry.key)
+                      ? null
+                      : (_) => setState(() {
+                          sleeve = entry.key;
+                          if (whole(sleeveStocks(product, sleeve)[size]) <= 0)
+                            size = null;
+                        }),
+                ),
+            ],
+          ),
           PageHeading(
             'Pilih ukuran',
             trailing: TextButton(
               onPressed: _sizeGuide,
-              child: const Text('Panduan'),
+              child: const Text('Cari Ukuran Anda'),
             ),
           ),
           Wrap(
@@ -117,23 +176,40 @@ class _ProductDetailPageState extends ApiPageState<ProductDetailPage> {
                 ),
             ],
           ),
-          Text(
-            size == null
-                ? 'Pilih ukuran untuk melihat ketersediaan.'
-                : 'Stok ukuran $size: ${whole(variants[size])}',
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 160),
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.centerLeft,
+              children: [...previous, ?current],
+            ),
+            child: Text(
+              sleeve == null
+                  ? 'Pilih jenis lengan terlebih dahulu.'
+                  : size == null
+                  ? 'Pilih ukuran untuk melihat ketersediaan.'
+                  : 'Stok varian: $currentStock',
+              key: ValueKey((sleeve, size, currentStock)),
+            ),
           ),
           actionGroup([
             FilledButton.icon(
-              onPressed: size == null || busy
+              onPressed: currentStock <= 0 || busy
                   ? null
                   : () {
                       if (!session.signedIn) {
-                        openPage(context, '/login');
+                        _login();
                         return;
                       }
                       action(
                         '/cart/add',
-                        fields: {'product_id': code, 'ukuran': size, 'qty': 1},
+                        fields: {
+                          'product_id': code,
+                          'ukuran': size,
+                          'jenis_lengan': sleeve,
+                          'qty': 1,
+                        },
                         refresh: false,
                       );
                     },
@@ -151,24 +227,15 @@ class _ProductDetailPageState extends ApiPageState<ProductDetailPage> {
                             fields: {'produk_id': code},
                             refresh: false,
                           )
-                        : openPage(context, '/login'),
+                        : _login(),
             ),
           ]),
           actionGroup([
-            actionButton('Tanya admin', Icons.forum_outlined, () {
-              if (!session.signedIn) {
-                openPage(context, '/login');
-                return;
-              }
-              prompt('Tanya admin', '/chat/product/$code/ask', const [
-                FormFieldSpec(
-                  'question',
-                  'Pertanyaan tentang produk',
-                  kind: FieldKind.multiline,
-                  required: false,
-                ),
-              ], follow: true);
-            }),
+            actionButton(
+              'Tanya admin',
+              Icons.forum_outlined,
+              () => openPage(context, '/chat?product_id=$code'),
+            ),
           ]),
         ]),
       ),
@@ -210,75 +277,103 @@ class _ProductDetailPageState extends ApiPageState<ProductDetailPage> {
 
   void _sizeGuide() {
     String? suggested;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
+    showFormDialog<void>(
+      context,
+      title: 'Panduan ukuran',
+      icon: Icons.straighten_outlined,
       builder: (sheet) => StatefulBuilder(
-        builder: (context, setSheet) => SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            0,
-            16,
-            18 + MediaQuery.viewInsetsOf(sheet).bottom,
-          ),
-          child: StackGroup([
-            FormView(
-              embedded: true,
-              title: 'Panduan ukuran',
-              label: 'Cari ukuran',
-              fields: const [
-                FormFieldSpec(
-                  'height',
-                  'Tinggi badan (cm)',
-                  kind: FieldKind.number,
-                ),
-                FormFieldSpec(
-                  'weight',
-                  'Berat badan (kg)',
-                  kind: FieldKind.number,
-                ),
-              ],
-              onSubmit: (fields, _) async {
-                final height = number(fields['height']) / 100;
-                final weight = number(fields['weight']);
-                if (height <= 0 || weight <= 0)
-                  throw const ApiFailure(
-                    0,
-                    'Masukkan tinggi dan berat yang valid.',
-                    {},
-                  );
-                final bmi = weight / (height * height);
-                setSheet(
-                  () => suggested = bmi < 18.5
-                      ? 'S'
-                      : bmi < 23
-                      ? 'M'
-                      : bmi < 27.5
-                      ? 'L'
-                      : 'XL',
-                );
-              },
-            ),
-            if (suggested != null)
-              Notice(
-                icon: Icons.straighten_outlined,
-                title: 'Rekomendasi ukuran $suggested',
-                detail: 'Cek ketersediaan ukuran di detail produk.',
-                end: FilledButton(
-                  onPressed: () {
-                    final available = whole(
-                      asMap(asMap(data['product'])['size_stocks'])[suggested],
-                    );
-                    if (available > 0) setState(() => size = suggested);
-                    Navigator.pop(sheet);
-                  },
-                  child: const Text('Kembali ke produk'),
-                ),
+        builder: (context, setSheet) => StackGroup([
+          FormView(
+            label: 'Cari ukuran',
+            fields: const [
+              FormFieldSpec(
+                'height',
+                'Tinggi badan (cm)',
+                kind: FieldKind.number,
               ),
-          ]),
-        ),
+              FormFieldSpec(
+                'weight',
+                'Berat badan (kg)',
+                kind: FieldKind.number,
+              ),
+            ],
+            onSubmit: (fields, _) async {
+              final height = number(fields['height']) / 100;
+              final weight = number(fields['weight']);
+              if (height <= 0 || weight <= 0)
+                throw const ApiFailure(
+                  0,
+                  'Masukkan tinggi dan berat yang valid.',
+                  {},
+                );
+              final bmi = weight / (height * height);
+              setSheet(
+                () => suggested = bmi < 18.5
+                    ? 'S'
+                    : bmi < 23
+                    ? 'M'
+                    : bmi < 27.5
+                    ? 'L'
+                    : 'XL',
+              );
+            },
+          ),
+          if (suggested != null)
+            Notice(
+              icon: Icons.straighten_outlined,
+              title: 'Rekomendasi ukuran $suggested',
+              detail: 'Cek ketersediaan ukuran di detail produk.',
+              end: FilledButton(
+                onPressed: () {
+                  final product = asMap(data['product']);
+                  final selected =
+                      sleeve ??
+                      sleeveLabels.keys
+                          .where(
+                            (value) =>
+                                whole(sleeveStocks(product, value)[suggested]) >
+                                0,
+                          )
+                          .firstOrNull;
+                  if (selected == null ||
+                      whole(sleeveStocks(product, selected)[suggested]) <= 0) {
+                    feedback(
+                      'Ukuran rekomendasi habis untuk jenis lengan ini.',
+                    );
+                  } else {
+                    setState(() {
+                      sleeve = selected;
+                      size = suggested;
+                    });
+                  }
+                  Navigator.pop(sheet);
+                },
+                child: const Text('Terapkan ukuran'),
+              ),
+            ),
+          const PageHeading('Dimensi pakaian (cm)'),
+          Table(
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: [
+              for (final row in const [
+                ['Ukuran', 'Lingkar dada', 'Panjang baju', 'Lebar bahu'],
+                ['S', '100', '70', '42'],
+                ['M', '104', '72', '44'],
+                ['L', '108', '74', '46'],
+                ['XL', '112', '76', '48'],
+              ])
+                TableRow(
+                  children: [
+                    for (final value in row)
+                      Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Text(value, textAlign: TextAlign.center),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ]),
       ),
     );
   }

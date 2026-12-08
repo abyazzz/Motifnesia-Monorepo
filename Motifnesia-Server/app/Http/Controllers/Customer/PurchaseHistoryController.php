@@ -16,7 +16,7 @@ class PurchaseHistoryController extends Controller
      * Get purchase history data for authenticated user
      * Returns all checkout items for the authenticated user.
      */
-    public static function getHistoryData()
+    public static function getHistoryData(?int $orderId = null)
     {
         $userId = Auth::id();
 
@@ -30,6 +30,7 @@ class PurchaseHistoryController extends Controller
             ->whereHas('order', function ($query) use ($userId) {
                 $query->where('user_id', $userId);
             })
+            ->when($orderId, fn ($query) => $query->where('order_id', $orderId))
             ->orderBy('id', 'desc')
             ->get();
 
@@ -56,6 +57,8 @@ class PurchaseHistoryController extends Controller
             $historyData[] = [
                 'order_item_id' => $item->id,
                 'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'midtrans_channel' => $order->midtrans_channel,
                 'produk_id' => $item->produk_id,
                 'nama' => $produk->nama_produk ?? 'Produk',
                 'gambar' => $produk->gambar ?? 'placeholder.jpg',

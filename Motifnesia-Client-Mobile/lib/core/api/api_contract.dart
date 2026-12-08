@@ -50,8 +50,19 @@ String date(Object? value) {
   return '${parsed.day} ${months[parsed.month - 1]} ${parsed.year}';
 }
 
+String dateTimeWib(Object? value) {
+  final time = DateTime.tryParse(
+    text(value),
+  )?.toUtc().add(const Duration(hours: 7));
+  if (time == null) return date(value);
+  String pad(int part) => part.toString().padLeft(2, '0');
+  return '${pad(time.day)}/${pad(time.month)}/${time.year} ${pad(time.hour)}:${pad(time.minute)} WIB';
+}
+
 String paymentLabel(Object? status) => switch (status) {
-  'verified' => 'Terverifikasi',
+  'verified' => 'Lunas',
+  'pending' => 'Menunggu pembayaran',
+  'refunded' => 'Dana dikembalikan',
   'rejected' => 'Ditolak',
   'expired' => 'Kedaluwarsa',
   _ => 'Menunggu Verifikasi',

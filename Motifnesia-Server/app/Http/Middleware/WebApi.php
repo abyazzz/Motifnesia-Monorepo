@@ -64,7 +64,6 @@ class WebApi
 
         $workflow = $token && $request->routeIs(
             'v1.customer.cart.checkout', 'v1.customer.checkout.*', 'v1.customer.payment.*',
-            'v1.admin.membership-broadcast.*',
         );
 
         if ($workflow) {
@@ -96,10 +95,7 @@ class WebApi
         try {
             $response = $next($request);
             if ($persist && $response->getStatusCode() < 500) {
-                if ($request->routeIs('v1.admin.membership-broadcast.index')) {
-                    $session->forget(['broadcast_message', 'broadcast_caption']);
-                }
-                $persist($session->only(['checkout_items', 'checkout_data', 'pending_payment_order_id', 'broadcast_message', 'broadcast_caption']));
+                $persist($session->only(['checkout_items', 'checkout_data', 'pending_payment_order_id']));
             }
 
             if ($response instanceof RedirectResponse) {

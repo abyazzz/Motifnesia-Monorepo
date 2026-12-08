@@ -94,6 +94,9 @@
             </div>
 
             {{-- Produk --}}
+            @php
+                $subtotalAfterMembership = $subtotalProduk - ($tierDiscount ?? 0);
+            @endphp
             <div class="checkout-step-wrapper">
                 <div class="glass-card checkout-card" style="padding:24px;">
                     <h3 style="font-family:'Playfair Display',serif;color:#c9a84c;font-size:1.1rem;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px;">
@@ -103,20 +106,16 @@
                     @foreach($products as $product)
                     @php
                         $hargaDiskon = $product['harga_diskon'] ?? $product['harga'];
-                        $diskonPersen = $product['diskon_persen'] ?? 0;
+                        $diskonMember = $product['diskon_member_item'] ?? 0;
                     @endphp
                     <div style="display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05);{{ $loop->last ? 'border-bottom:none;' : '' }}">
                         <img src="{{ $product['gambar_url'] ?? \App\Support\AssetUrl::product($product['gambar'] ?? null) }}" alt="{{ $product['nama'] }}" style="width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.08);flex-shrink:0;">
                         <div style="flex:1;">
                             <p style="color:rgba(255,255,255,.9);font-weight:600;font-size:.9rem;margin-bottom:4px;">{{ $product['nama'] }} <span style="color:rgba(255,255,255,.4);">— Lengan {{ ucfirst($product['jenis_lengan']) }} · {{ $product['ukuran'] }}</span></p>
-                            <div style="display:flex;align-items:center;gap:8px;">
-                                <span style="color:rgba(255,255,255,.5);font-size:.82rem;">{{ $product['qty'] }}x Rp {{ number_format($hargaDiskon, 0, ',', '.') }}</span>
-                                @if($diskonPersen > 0)
-                                    <span style="background:rgba(201,168,76,.15);color:#c9a84c;font-size:9px;font-weight:700;padding:2px 7px;border-radius:999px;">-{{ $diskonPersen }}%</span>
-                                @endif
-                            </div>
+                            <span style="color:var(--customer-muted);font-size:.82rem;">Jumlah {{ $product['qty'] }}</span>
                         </div>
-                        <span style="color:#c9a84c;font-weight:700;font-size:.95rem;flex-shrink:0;">Rp {{ number_format($hargaDiskon * $product['qty'], 0, ',', '.') }}</span>
+                        <x-item-price :original-total="($product['harga_asli'] ?? $hargaDiskon) * $product['qty']"
+                                      :total="$hargaDiskon * $product['qty'] - $diskonMember" :member-price="$diskonMember > 0" />
                     </div>
                     @endforeach
                 </div>
@@ -158,7 +157,7 @@
                         <option value="" style="background:#1e1e1e;color:#fff;">Tidak pakai voucher</option>
                         @foreach($memberVouchers as $voucher)
                             <option value="{{ $voucher->voucher_code }}" style="background:#1e1e1e;color:#fff;">
-                                {{ $voucher->voucher_code }} - {{ $voucher->reward->title ?? 'Voucher Member' }} ({{ $voucher->reward->discount_label ?? 'Promo Member' }})
+                                {{ $voucher->voucher_code }} - {{ $voucher->terms->title ?? 'Voucher Member' }} ({{ $voucher->terms->discount_label ?? 'Promo Member' }})
                             </option>
                         @endforeach
                     </select>
@@ -194,36 +193,25 @@
                         Rincian Belanja
                     </h3>
                     <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);">
-                        <span style="color:rgba(255,255,255,.55);font-size:.875rem;">Total Produk ({{ count($products) }} barang):</span>
-                        <span id="subtotal_display" style="color:rgba(255,255,255,.8);font-size:.875rem;">Rp {{ number_format($subtotalProduk, 0, ',', '.') }}</span>
+                        <div style="color:var(--customer-muted);font-size:.875rem;">
+                            Subtotal Produk
+                            @if(($tierDiscount ?? 0) > 0)
+                                <div style="color:#22c55e;font-size:.78rem;">Sudah termasuk diskon member {{ round($tierDiscountPercent * 100) }}%</div>
+                            @endif
+                        </div>
+                        <span id="subtotal_display" style="color:rgba(255,255,255,.8);font-size:.875rem;">Rp {{ number_format($subtotalAfterMembership, 0, ',', '.') }}</span>
                     </div>
                     <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);">
                         <span style="color:rgba(255,255,255,.55);font-size:.875rem;">Ongkos Kirim:</span>
                         <span id="ongkir_display" style="color:rgba(255,255,255,.8);font-size:.875rem;">Rp 0</span>
                     </div>
-                    @if(isset($tierDiscount) && $tierDiscount > 0)
-                    <div id="tier_discount_row" style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);">
-                        <span style="color:rgba(255,255,255,.55);font-size:.875rem;display:flex;align-items:center;gap:6px;">
-                            @php
-                                $userTier = $user->membership_tier ?? 'bronze';
-                                $tierBadge = match($userTier) {
-                                    'gold' => '🥇',
-                                    'silver' => '🥈',
-                                    default => '🥉',
-                                };
-                            @endphp
-                            {{ $tierBadge }} Diskon Member {{ ucfirst($userTier) }} ({{ $tierDiscountPercent * 100 }}%):
-                        </span>
-                        <span style="color:#86efac;font-size:.875rem;font-weight:700;">- Rp {{ number_format($tierDiscount, 0, ',', '.') }}</span>
-                    </div>
-                    @endif
                     <div id="voucher_row" style="display:none;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);">
                         <span style="color:rgba(255,255,255,.55);font-size:.875rem;">Voucher Membership:</span>
                         <span id="voucher_discount_display" style="color:#86efac;font-size:.875rem;font-weight:700;">- Rp 0</span>
                     </div>
                     <div style="display:flex;justify-content:space-between;padding:12px 0 0;">
                         <span style="color:#fff;font-weight:700;font-size:1rem;">Total Bayar:</span>
-                        <span id="total_display" style="color:#c9a84c;font-weight:700;font-size:1.2rem;">Rp {{ number_format($subtotalProduk, 0, ',', '.') }}</span>
+                        <span id="total_display" style="color:#c9a84c;font-weight:700;font-size:1.2rem;">Rp {{ number_format($subtotalAfterMembership, 0, ',', '.') }}</span>
                     </div>
                 </div>
             </div>
@@ -257,9 +245,10 @@
     $checkoutVoucherOptions = ($memberVouchers ?? collect())->map(function ($voucher) {
         return [
             'code' => $voucher->voucher_code,
-            'title' => $voucher->reward->title ?? 'Voucher Member',
-            'discount_type' => $voucher->reward->discount_type ?? '',
-            'discount_value' => (int) ($voucher->reward->discount_value ?? 0),
+            'title' => $voucher->terms->title ?? 'Voucher Member',
+            'discount_type' => $voucher->terms->discount_type ?? '',
+            'discount_value' => (int) ($voucher->terms->discount_value ?? 0),
+            'max_discount_value' => (float) ($voucher->terms->max_discount_value ?? 0),
         ];
     })->values()->all();
 @endphp
@@ -386,8 +375,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-    const subtotal = @json((int) $subtotalProduk);
-    const tierDiscount = @json((int) ($tierDiscount ?? 0));
+    const subtotalAfterMembership = @json($subtotalAfterMembership);
     const vouchers = @json($checkoutVoucherOptions);
 
     function formatRupiah(value) {
@@ -401,8 +389,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function calculateVoucherDiscount(voucher, ongkir) {
         if (!voucher) return 0;
-        if (voucher.discount_type === 'fixed') return Math.min(voucher.discount_value, subtotal + ongkir);
-        if (voucher.discount_type === 'percent') return Math.floor(subtotal * (voucher.discount_value / 100));
+        if (voucher.discount_type === 'fixed') return Math.min(voucher.discount_value, subtotalAfterMembership + ongkir);
+        if (voucher.discount_type === 'percent') {
+            const discount = Math.floor(subtotalAfterMembership * (voucher.discount_value / 100));
+            return voucher.max_discount_value > 0 ? Math.min(discount, voucher.max_discount_value) : discount;
+        }
         if (voucher.discount_type === 'free_shipping') return ongkir;
         return 0;
     }
@@ -412,7 +403,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const ongkir = checkedPengiriman ? (parseInt(checkedPengiriman.getAttribute('data-harga')) || 0) : 0;
         const voucher = selectedVoucher();
         const voucherDiscount = calculateVoucherDiscount(voucher, ongkir);
-        const total = Math.max(0, subtotal + ongkir - tierDiscount - voucherDiscount);
+        const total = Math.max(0, subtotalAfterMembership + ongkir - voucherDiscount);
 
         document.getElementById('ongkir_display').textContent = formatRupiah(ongkir);
         document.getElementById('total_display').textContent = formatRupiah(total);

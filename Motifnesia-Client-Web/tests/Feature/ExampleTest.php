@@ -81,7 +81,7 @@ class ExampleTest extends TestCase
         $this->get('/admin/return-inspections')->assertForbidden();
     }
 
-    public function test_warehouse_pages_show_packing_and_reports_from_existing_api_data(): void
+    public function test_warehouse_pages_show_packing_and_reports_from_the_server(): void
     {
         $base = config('motifnesia.api_url');
         $viewer = [
@@ -95,6 +95,8 @@ class ExampleTest extends TestCase
             'deliveryStatus' => ['_type' => 'record', 'fields' => ['nama_status' => 'Diproses']],
             'orderItems' => [],
         ];
+        $filters = ['period' => '30', 'from' => '2026-11-09', 'to' => '2026-12-08'];
+        $empty = ['_type' => 'pagination', 'items' => [], 'total' => 0, 'per_page' => 20, 'current_page' => 1, 'page_name' => 'page'];
         Http::preventStrayRequests();
         Http::fake([
             $base.'/admin/order-status' => Http::response([
@@ -107,16 +109,14 @@ class ExampleTest extends TestCase
                     ]],
                 ]]],
             ]),
-            $base.'/admin/warehouse*' => Http::response([
-                'viewer' => $viewer,
-                'data' => ['matrix' => ['_type' => 'collection', 'items' => []]],
-            ]),
-            $base.'/admin/stock-procurements*' => Http::response([
-                'viewer' => $viewer,
-                'data' => [
-                    'statusLabels' => ['pending' => 'Menunggu'],
-                    'stats' => ['_type' => 'collection', 'items' => ['pending' => 8]],
-                ],
+            $base.'/admin/warehouse-reports*' => fn (Request $request) => Http::response([
+                'page' => 'admin.pages.warehouse.reports', 'viewer' => $viewer,
+                'data' => ['filters' => $filters, 'sleeves' => []]
+                    + (str_contains($request->url(), 'tab=procurements')
+                        ? ['tab' => 'procurements', 'statusLabels' => ['pending' => 'Pending'],
+                            'procurementSummary' => ['Pending' => 8], 'procurements' => $empty]
+                        : ['tab' => 'inventory', 'balances' => [], 'products' => [], 'balanceSummary' => [],
+                            'movementSummary' => [], 'movements' => $empty, 'inspections' => $empty, 'lowStockThreshold' => 10]),
             ]),
         ]);
 
@@ -124,9 +124,8 @@ class ExampleTest extends TestCase
         $this->get('/admin/packing')->assertOk()->assertSee('ORD-UJI')
             ->assertSee('Tandai Dikemas')->assertSee('Konfirmasi Pelanggan')
             ->assertDontSee('ORD-BELUM-BAYAR')->assertDontSee('Membership');
-        $this->get('/admin/warehouse-reports')->assertOk()->assertSee('Ringkasan Persediaan');
-        $this->get('/admin/warehouse-reports?tab=procurements')->assertOk()->assertSee('Ringkasan Pengadaan')
-            ->assertSee('Menunggu');
+        $this->get('/admin/warehouse-reports')->assertOk()->assertSee('Saldo Stok Saat Ini')->assertSee('Hasil Pemeriksaan Retur');
+        $this->get('/admin/warehouse-reports?tab=procurements')->assertOk()->assertSee('Purchase Order')->assertSee('Pending');
         $this->get('/admin/payments')->assertForbidden();
     }
 }

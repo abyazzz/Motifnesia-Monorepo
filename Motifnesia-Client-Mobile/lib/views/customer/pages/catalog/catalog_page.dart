@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:motifnesia_mobile/core/api/api_contract.dart';
+import 'package:motifnesia_mobile/shared/forms/form_dialog.dart';
 import 'package:motifnesia_mobile/shared/forms/form_view.dart';
 import 'package:motifnesia_mobile/shared/layouts/api_page.dart';
 import 'package:motifnesia_mobile/shared/widgets/action_controls.dart';
@@ -43,7 +44,6 @@ class _CatalogPageState extends ApiPageState<CatalogPage> {
     };
     final productGrid = ProductGrid(api: api, products: products);
     return StackGroup([
-      if (!active) CatalogBanner(slides: slides, api: api),
       Row(
         children: [
           Expanded(
@@ -58,13 +58,11 @@ class _CatalogPageState extends ApiPageState<CatalogPage> {
           IconButton.filledTonal(
             tooltip: 'Filter koleksi',
             onPressed: () async {
-              await showModalBottomSheet<void>(
-                context: context,
-                useSafeArea: true,
-                isScrollControlled: true,
-                showDragHandle: true,
+              await showFormDialog<void>(
+                context,
+                title: 'Filter koleksi',
+                icon: Icons.tune_rounded,
                 builder: (sheet) => FormView(
-                  title: 'Filter koleksi',
                   label: 'Terapkan',
                   fields: [
                     FormFieldSpec(
@@ -113,6 +111,7 @@ class _CatalogPageState extends ApiPageState<CatalogPage> {
           ),
         ],
       ),
+      if (!active) CatalogBanner(slides: slides, api: api),
       if (!active)
         actionGroup([
           for (final category in const [

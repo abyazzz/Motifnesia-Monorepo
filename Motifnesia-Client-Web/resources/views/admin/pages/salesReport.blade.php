@@ -4,103 +4,37 @@
 
 @section('content')
 <div class="space-y-6">
-    {{-- Header & Filters --}}
-    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 glass-card p-4 rounded-2xl">
-        <h2 class="text-xl font-bold font-['Plus_Jakarta_Sans'] text-white">Ringkasan Penjualan</h2>
-        
-        <div class="flex items-center gap-3 w-full sm:w-auto">
-            <select id="period-filter" 
-                    class="bg-slate-900 border border-white/10 rounded-xl px-4 py-2 text-slate-300 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-sm w-full sm:w-auto"
-                    onchange="applyPeriodFilter(this.value)">
-                <option value="today" {{ $currentPeriod == 'today' ? 'selected' : '' }}>Hari Ini</option>
-                <option value="7" {{ $currentPeriod == '7' ? 'selected' : '' }}>7 Hari Terakhir</option>
-                <option value="30" {{ $currentPeriod == '30' ? 'selected' : '' }}>30 Hari Terakhir</option>
-                <option value="month" {{ $currentPeriod == 'month' ? 'selected' : '' }}>Bulan Ini</option>
-            </select>
-            
-            <a href="{{ route('admin.reports.export') }}?period={{ $currentPeriod }}" 
-               class="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl transition-colors text-sm whitespace-nowrap">
-                <i class="ri-file-excel-2-line text-lg"></i>
-                <span class="hidden sm:inline">Export Excel</span>
-            </a>
-        </div>
-    </div>
+    @if($errors->any())
+        <p role="alert" class="rounded-xl border border-red-500/20 p-4 text-red-300">{{ $errors->first() }}</p>
+    @endif
 
-    {{-- Metrics Cards --}}
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        
-        {{-- Revenue Card --}}
-        <div class="glass-card rounded-2xl p-6 relative overflow-hidden group hover:border-amber-500/50 transition-colors">
-            <div class="flex justify-between items-start mb-4 relative z-10">
-                <div>
-                    <p class="text-slate-400 text-sm font-medium mb-1">Total Revenue</p>
-                    <h3 class="text-2xl font-bold text-white font-['Plus_Jakarta_Sans']">
-                        Rp {{ number_format($totalRevenue, 0, ',', '.') }}
-                    </h3>
-                </div>
-                <div class="w-12 h-12 bg-amber-500/10 text-amber-500 rounded-2xl flex items-center justify-center text-2xl group-hover:bg-amber-500 group-hover:text-white transition-colors">
-                    <i class="ri-money-dollar-circle-line"></i>
-                </div>
-            </div>
-            <div class="absolute -bottom-6 -right-6 text-9xl text-white/5 group-hover:text-amber-500/5 transition-colors pointer-events-none">
-                <i class="ri-money-dollar-circle-fill"></i>
-            </div>
-        </div>
-        
-        {{-- Total Orders Card --}}
-        <div class="glass-card rounded-2xl p-6 relative overflow-hidden group hover:border-blue-500/50 transition-colors">
-            <div class="flex justify-between items-start mb-4 relative z-10">
-                <div>
-                    <p class="text-slate-400 text-sm font-medium mb-1">Total Orders</p>
-                    <h3 class="text-2xl font-bold text-white font-['Plus_Jakarta_Sans']">
-                        {{ number_format($totalOrders, 0, ',', '.') }}
-                    </h3>
-                </div>
-                <div class="w-12 h-12 bg-blue-500/10 text-blue-400 rounded-2xl flex items-center justify-center text-2xl group-hover:bg-blue-500 group-hover:text-white transition-colors">
-                    <i class="ri-shopping-cart-2-line"></i>
-                </div>
-            </div>
-            <div class="absolute -bottom-6 -right-6 text-9xl text-white/5 group-hover:text-blue-500/5 transition-colors pointer-events-none">
-                <i class="ri-shopping-cart-2-fill"></i>
-            </div>
-        </div>
+    <form action="{{ route('admin.reports.sales') }}" method="GET" class="glass-card flex flex-wrap items-end gap-3 rounded-2xl p-4">
+        @include('admin.components.report-period', ['filters' => $filters])
+        <button class="rounded-xl bg-amber-400 px-4 py-2 font-bold text-slate-950">Terapkan</button>
+        <a href="{{ route('admin.reports.export', $filters) }}" class="rounded-xl border border-white/10 px-4 py-2 text-sm font-semibold text-slate-200">
+            <i class="ri-download-line"></i> Unduh CSV
+        </a>
+    </form>
 
-        {{-- Products Sold Card --}}
-        <div class="glass-card rounded-2xl p-6 relative overflow-hidden group hover:border-purple-500/50 transition-colors">
-            <div class="flex justify-between items-start mb-4 relative z-10">
-                <div>
-                    <p class="text-slate-400 text-sm font-medium mb-1">Products Sold</p>
-                    <h3 class="text-2xl font-bold text-white font-['Plus_Jakarta_Sans']">
-                        {{ number_format($totalProductsSold, 0, ',', '.') }}
-                    </h3>
-                </div>
-                <div class="w-12 h-12 bg-purple-500/10 text-purple-400 rounded-2xl flex items-center justify-center text-2xl group-hover:bg-purple-500 group-hover:text-white transition-colors">
-                    <i class="ri-shopping-bag-3-line"></i>
-                </div>
+    <dl class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        @foreach(['Pembayaran pesanan' => $totalRevenue, 'Refund tercatat' => $totalRefund, 'Arus bersih periode' => $netCash] as $label => $value)
+            <div class="glass-card rounded-2xl p-5">
+                <dt class="text-sm text-slate-400">{{ $label }}</dt>
+                <dd class="mt-1 text-xl font-bold text-white">Rp {{ number_format($value, 2, ',', '.') }}</dd>
             </div>
-            <div class="absolute -bottom-6 -right-6 text-9xl text-white/5 group-hover:text-purple-500/5 transition-colors pointer-events-none">
-                <i class="ri-shopping-bag-3-fill"></i>
-            </div>
+        @endforeach
+        <div class="glass-card rounded-2xl p-5">
+            <dt class="text-sm text-slate-400">Pesanan dibayar</dt>
+            <dd class="mt-1 text-xl font-bold text-white">{{ number_format($totalOrders, 0, ',', '.') }} pesanan</dd>
+            <dd class="text-xs text-slate-400">{{ number_format($totalProductsSold, 0, ',', '.') }} barang</dd>
         </div>
-
-        {{-- Avg Order Value Card --}}
-        <div class="glass-card rounded-2xl p-6 relative overflow-hidden group hover:border-emerald-500/50 transition-colors">
-            <div class="flex justify-between items-start mb-4 relative z-10">
-                <div>
-                    <p class="text-slate-400 text-sm font-medium mb-1">Avg Order Value</p>
-                    <h3 class="text-2xl font-bold text-white font-['Plus_Jakarta_Sans']">
-                        Rp {{ number_format($averageOrderValue, 0, ',', '.') }}
-                    </h3>
-                </div>
-                <div class="w-12 h-12 bg-emerald-500/10 text-emerald-400 rounded-2xl flex items-center justify-center text-2xl group-hover:bg-emerald-500 group-hover:text-white transition-colors">
-                    <i class="ri-bar-chart-box-line"></i>
-                </div>
-            </div>
-            <div class="absolute -bottom-6 -right-6 text-9xl text-white/5 group-hover:text-emerald-500/5 transition-colors pointer-events-none">
-                <i class="ri-bar-chart-box-fill"></i>
-            </div>
-        </div>
-    </div>
+    </dl>
+    <p class="text-sm text-slate-400">
+        Pembayaran termasuk ongkir. Refund dihitung pada tanggal transfer, termasuk untuk pesanan yang dibayar pada periode lain.
+        @if($undatedPaidOrders || $undatedRefunds)
+            Data lama yang belum memiliki tanggal tercatat terpisah dari periode ini ({{ $undatedPaidOrders }} pembayaran dan {{ $undatedRefunds }} refund).
+        @endif
+    </p>
 
     {{-- Membership Metrics --}}
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -145,7 +79,7 @@
     {{-- Orders Table --}}
     <div class="glass-card rounded-3xl p-6 overflow-hidden">
         <h2 class="text-lg font-bold font-['Plus_Jakarta_Sans'] text-white mb-6 flex items-center gap-2">
-            <i class="ri-list-check-2 text-blue-400"></i> Detail Transaksi Terakhir
+            <i class="ri-list-check-2 text-blue-400"></i> Pembayaran Berhasil
         </h2>
         
         <div class="overflow-x-auto custom-scrollbar pb-2">
@@ -153,7 +87,7 @@
                 <thead class="text-xs uppercase bg-slate-800/50 text-slate-400 border-b border-white/5">
                     <tr>
                         <th class="px-6 py-4 rounded-tl-xl">Order ID</th>
-                        <th class="px-6 py-4">Tanggal</th>
+                        <th class="px-6 py-4">Waktu bayar (WIB)</th>
                         <th class="px-6 py-4">Customer</th>
                         <th class="px-6 py-4 text-center">Items</th>
                         <th class="px-6 py-4 text-right">Voucher</th>
@@ -165,9 +99,9 @@
                     @forelse($orders as $order)
                         <tr class="hover:bg-white/5 transition-colors group">
                             <td class="px-6 py-4 font-semibold text-amber-400 group-hover:text-amber-300">#{{ $order->order_number }}</td>
-                            <td class="px-6 py-4 text-slate-400">{{ $order->created_at->format('d M Y H:i') }}</td>
-                            <td class="px-6 py-4 font-medium text-slate-200">{{ $order->user->full_name ?? $order->user->name }}</td>
-                            <td class="px-6 py-4 text-center"><span class="bg-slate-800 px-2.5 py-1 rounded-lg text-xs font-semibold">{{ $order->orderItems->count() }}</span></td>
+                            <td class="px-6 py-4 text-slate-400">{{ ($order->paid_at ?? $order->payment_verified_at)->timezone('Asia/Jakarta')->format('d M Y H:i') }}</td>
+                            <td class="px-6 py-4 font-medium text-slate-200">{{ $order->user?->full_name ?: ($order->user?->name ?? '—') }}</td>
+                            <td class="px-6 py-4 text-center"><span class="bg-slate-800 px-2.5 py-1 rounded-lg text-xs font-semibold">{{ $order->order_items_sum_qty ?? 0 }}</span></td>
                             <td class="px-6 py-4 text-right">
                                 @if(($order->voucher_discount ?? 0) > 0)
                                     <div class="text-emerald-400 font-bold">-Rp {{ number_format($order->voucher_discount, 0, ',', '.') }}</div>
@@ -179,7 +113,7 @@
                             <td class="px-6 py-4 text-right font-bold text-white">Rp {{ number_format($order->total_bayar, 0, ',', '.') }}</td>
                             <td class="px-6 py-4">
                                 <span class="px-3 py-1 text-xs font-semibold rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                                    {{ $order->metodePembayaran->nama_pembayaran ?? $order->metodePembayaran->nama ?? '-' }}
+                                    {{ $order->midtrans_channel ?: ($order->metodePembayaran->nama_pembayaran ?? $order->metodePembayaran->nama ?? '—') }}
                                 </span>
                             </td>
                         </tr>
@@ -195,16 +129,46 @@
             </table>
         </div>
     </div>
+    {{ $orders->links() }}
+
+    <section class="glass-card rounded-3xl p-5">
+        <h2 class="mb-4 text-lg font-bold text-white">Rincian Refund</h2>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm text-slate-300">
+                <thead class="border-b border-white/10 text-xs uppercase text-slate-400">
+                    <tr>
+                        <th class="p-3">Tanggal transfer</th>
+                        <th class="p-3">Retur</th>
+                        <th class="p-3">Pesanan</th>
+                        <th class="p-3">Produk</th>
+                        <th class="p-3 text-right">Refund</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-white/5">
+                    @forelse($refunds as $refund)
+                        <tr>
+                            <td class="whitespace-nowrap p-3">{{ $refund->refunded_at->format('d M Y') }}</td>
+                            <td class="p-3">#{{ $refund->id }}</td>
+                            <td class="p-3">{{ $refund->order?->order_number ?? '—' }}</td>
+                            <td class="p-3">{{ $refund->orderItem?->nama_produk ?? '—' }}</td>
+                            <td class="whitespace-nowrap p-3 text-right font-semibold">Rp {{ number_format($refund->refund_amount, 2, ',', '.') }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="p-5 text-center text-slate-400">Belum ada refund yang tercatat pada periode ini.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        {{ $refunds->links() }}
+    </section>
+
 </div>
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script>
-    function applyPeriodFilter(period) {
-        window.location.href = "{{ route('admin.reports.sales') }}?period=" + period;
-    }
-
     document.addEventListener('DOMContentLoaded', function () {
+        if (!window.ApexCharts) return;
         // Data for Area Chart
         const chartData = @json($chartData);
         const areaLabels = chartData.map(item => item.date);

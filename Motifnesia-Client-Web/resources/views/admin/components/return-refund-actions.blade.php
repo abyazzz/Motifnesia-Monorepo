@@ -7,7 +7,7 @@
         <div class="grid gap-3 sm:grid-cols-2">
             <label class="block text-sm font-semibold text-slate-300">
                 Tanggal transfer
-                <input name="refunded_at" type="date" max="{{ now()->toDateString() }}" required
+                <input name="refunded_at" type="date" max="{{ today('Asia/Jakarta')->toDateString() }}" required
                        class="mt-1 block w-full rounded-lg border border-white/10 bg-slate-900 p-2 text-white">
             </label>
             <label class="block text-sm font-semibold text-slate-300">

@@ -175,21 +175,30 @@ class User extends Authenticatable
         });
     }
 
-    public function redeemReward(MembershipReward $reward): UserRewardRedemption
+    public function redeemReward(MembershipReward $reward, ?string $requestKey = null): UserRewardRedemption
     {
-        return DB::transaction(function () use ($reward) {
+        return DB::transaction(function () use ($reward, $requestKey) {
             $user = self::whereKey($this->id)->lockForUpdate()->firstOrFail();
 
+            if ($requestKey && ($previous = $user->rewardRedemptions()->where('request_key', $requestKey)->first())) {
+                if ((int) $previous->reward_id !== (int) $reward->id) {
+                    throw new \DomainException('Muat ulang daftar reward dan pilih kembali.');
+                }
+
+                return $previous;
+            }
+            $reward = MembershipReward::lockForUpdate()->findOrFail($reward->id);
+
             if (! $user->isMemberActive()) {
-                throw new \RuntimeException('Membership belum aktif.');
+                throw new \DomainException('Membership belum aktif.');
             }
 
             if (! $reward->is_active) {
-                throw new \RuntimeException('Reward ini sedang tidak aktif.');
+                throw new \DomainException('Reward ini sedang tidak aktif.');
             }
 
             if ((int) $user->reward_points < (int) $reward->points_required) {
-                throw new \RuntimeException('Poin tidak cukup untuk menukar voucher ini.');
+                throw new \DomainException('Poin tidak cukup untuk menukar voucher ini.');
             }
 
             $user->reward_points = max(0, (int) $user->reward_points - (int) $reward->points_required);
@@ -210,6 +219,9 @@ class User extends Authenticatable
                 'points_used' => $reward->points_required,
                 'status' => 'active',
                 'redeemed_at' => now(),
+                'expires_at' => now()->addDays($reward->validity_days),
+                'request_key' => $requestKey,
+                'reward_terms' => $reward->only(['title', 'discount_type', 'discount_value', 'max_discount_value']),
             ]);
 
             Notification::create([
@@ -242,124 +254,80 @@ class User extends Authenticatable
         return $code;
     }
 
+    public function membershipPurchases()
+    {
+        return $this->hasMany(MembershipPurchase::class);
+    }
+
+    public function activeMembershipPurchase(): ?MembershipPurchase
+    {
+        if (! $this->isMemberActive()) {
+            return null;
+        }
+
+        return $this->membershipPurchases()->where('payment_status', 'verified')
+            ->where('starts_at', '<=', now())->where('ends_at', '>', now())->latest('ends_at')->first();
+    }
+
     public function updateSpendingAndTier(): void
     {
-        if (!$this->isMemberActive()) {
+        if (! $this->isMemberActive()) {
             return;
         }
 
-        $total = (float) $this->orders()->where('payment_status', 'verified')->sum('total_bayar');
-
-        $this->total_spending = $total;
-        $this->calculateMembershipTier();
-        $this->save();
+        DB::transaction(function () {
+            self::whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $refunds = ProductReturn::where('user_id', $this->id)->where('return_stage', ProductReturn::REFUNDED)
+                ->sum('refund_amount');
+            $this->total_spending = max(0, (float) $this->orders()->where('payment_status', 'verified')->sum('total_bayar') - (float) $refunds);
+            $this->calculateMembershipTier();
+            $this->save();
+        }, 3);
     }
 
     public function calculateMembershipTier(): void
     {
-        if (!$this->isMemberActive()) {
-            $this->membership_tier = 'bronze';
-            return;
-        }
-
-        $spending = (float) $this->total_spending;
-        if ($spending >= 2000000) {
-            $this->membership_tier = 'gold';
-        } elseif ($spending >= 500000) {
-            $this->membership_tier = 'silver';
-        } else {
-            $this->membership_tier = 'bronze';
-        }
+        $this->membership_tier = $this->membership_tier_info['code'];
     }
 
     public function getTierDiscount(): float
     {
-        if (!$this->isMemberActive()) {
-            return 0.00;
+        if (! $this->isMemberActive()) {
+            return 0.0;
         }
 
-        switch ($this->membership_tier) {
-            case 'gold':
-                return 0.05;
-            case 'silver':
-                return 0.03;
-            case 'bronze':
-            default:
-                return 0.00;
-        }
+        return min(0.95, $this->membership_tier_info['discount'] + ($this->activeMembershipPurchase()?->discount_percent ?? 0) / 100);
     }
 
     public function getTierPointsMultiplier(): float
     {
-        if (!$this->isMemberActive()) {
-            return 1.0;
-        }
-
-        switch ($this->membership_tier) {
-            case 'gold':
-                return 2.0;
-            case 'silver':
-                return 1.5;
-            case 'bronze':
-            default:
-                return 1.0;
-        }
+        return $this->isMemberActive() ? $this->membership_tier_info['multiplier'] : 1.0;
     }
 
     public function getMembershipTierInfoAttribute(): array
     {
-        $tier = $this->membership_tier ?: 'bronze';
-        $spending = (float) $this->total_spending;
+        $spending = $this->isMemberActive() ? (float) $this->total_spending : 0.0;
+        $tiers = MembershipTier::orderBy('minimum_spending')->get();
+        $tier = $tiers->last(fn (MembershipTier $level) => $spending >= $level->minimum_spending);
+        $next = $tiers->first(fn (MembershipTier $level) => $spending < $level->minimum_spending);
+        $progress = $next ? ($spending - $tier->minimum_spending) / ($next->minimum_spending - $tier->minimum_spending) * 100 : 100;
+        $colors = ['bronze' => '#CD7F32', 'silver' => '#C0C0C0', 'gold' => '#FFD700'];
 
-        $tiers = [
-            'bronze' => [
-                'name' => 'Bronze',
-                'badge' => 'Bronze 🥉',
-                'color' => '#CD7F32',
-                'discount' => 0.00,
-                'multiplier' => 1.0,
-                'min_spend' => 0,
-                'next_tier' => 'silver',
-                'next_spend_required' => 500000,
-            ],
-            'silver' => [
-                'name' => 'Silver',
-                'badge' => 'Silver 🥈',
-                'color' => '#C0C0C0',
-                'discount' => 0.03,
-                'multiplier' => 1.5,
-                'min_spend' => 500000,
-                'next_tier' => 'gold',
-                'next_spend_required' => 2000000,
-            ],
-            'gold' => [
-                'name' => 'Gold',
-                'badge' => 'Gold 🥇',
-                'color' => '#FFD700',
-                'discount' => 0.05,
-                'multiplier' => 2.0,
-                'min_spend' => 2000000,
-                'next_tier' => null,
-                'next_spend_required' => null,
-            ],
-        ];
-
-        $currentInfo = $tiers[$tier] ?? $tiers['bronze'];
-
-        if ($currentInfo['next_spend_required'] !== null) {
-            $needed = $currentInfo['next_spend_required'] - $spending;
-            $progress = ($spending - $currentInfo['min_spend']) / ($currentInfo['next_spend_required'] - $currentInfo['min_spend']) * 100;
-            $progress = max(0, min(100, $progress));
-        } else {
-            $needed = 0;
-            $progress = 100;
-        }
-
-        return array_merge($currentInfo, [
+        return [
+            'code' => $tier->code,
+            'name' => $tier->name,
+            'badge' => $tier->name,
+            'color' => $colors[$tier->code],
+            'discount' => $tier->discount_percent / 100,
+            'multiplier' => $tier->points_multiplier,
+            'rupiah_per_point' => $tier->rupiah_per_point,
+            'min_spend' => $tier->minimum_spending,
+            'next_tier' => $next?->name,
+            'next_spend_required' => $next?->minimum_spending,
             'current_spending' => $spending,
-            'needed_spending' => max(0, $needed),
+            'needed_spending' => $next ? $next->minimum_spending - $spending : 0,
             'progress_percentage' => $progress,
-        ]);
+        ];
     }
 
     public function getProfilePicUrlAttribute(): string

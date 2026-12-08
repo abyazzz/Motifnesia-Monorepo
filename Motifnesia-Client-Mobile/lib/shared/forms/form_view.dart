@@ -5,7 +5,17 @@ import 'package:motifnesia_mobile/core/api/motifnesia_api.dart';
 import 'package:motifnesia_mobile/shared/widgets/action_controls.dart';
 import 'package:motifnesia_mobile/shared/widgets/layout_blocks.dart';
 
-enum FieldKind { text, secret, email, number, multiline, choice, image, toggle }
+enum FieldKind {
+  text,
+  secret,
+  email,
+  number,
+  multiline,
+  choice,
+  image,
+  toggle,
+  rating,
+}
 
 class FormFieldSpec {
   const FormFieldSpec(
@@ -15,6 +25,9 @@ class FormFieldSpec {
     this.initial,
     this.options = const {},
     this.required = true,
+    this.icon,
+    this.autofill,
+    this.maxLength,
   });
   final String key;
   final String label;
@@ -22,6 +35,9 @@ class FormFieldSpec {
   final Object? initial;
   final Map<String, String> options;
   final bool required;
+  final IconData? icon;
+  final String? autofill;
+  final int? maxLength;
 }
 
 typedef FormSubmit =
@@ -60,7 +76,8 @@ class _FormViewState extends State<FormView> {
   };
   final files = <String, Attachment>{};
   bool sending = false;
-  bool reveal = false;
+  final revealed = <String>{};
+  final fieldErrors = <String, String>{};
   String? error;
 
   Future<void> submit() async {
@@ -79,11 +96,21 @@ class _FormViewState extends State<FormView> {
     setState(() {
       sending = true;
       error = null;
+      fieldErrors.clear();
     });
     try {
       await widget.onSubmit(values, files);
     } on ApiFailure catch (problem) {
-      if (mounted) setState(() => error = problem.message);
+      if (mounted) {
+        setState(() {
+          for (final field in widget.fields) {
+            final messages = asList(problem.errors[field.key]);
+            if (messages.isNotEmpty)
+              fieldErrors[field.key] = text(messages.first);
+          }
+          if (fieldErrors.isEmpty) error = problem.message;
+        });
+      }
     } on Exception {
       if (mounted)
         setState(() => error = 'Form belum berhasil dikirim. Coba lagi.');
@@ -117,7 +144,10 @@ class _FormViewState extends State<FormView> {
       return DropdownButtonFormField<String>(
         value: field.options.containsKey(current) ? current : null,
         isExpanded: true,
-        decoration: InputDecoration(labelText: field.label),
+        decoration: InputDecoration(
+          labelText: field.label,
+          errorText: fieldErrors[field.key],
+        ),
         items: field.options.entries
             .map(
               (option) => DropdownMenuItem(
@@ -129,11 +159,47 @@ class _FormViewState extends State<FormView> {
         onChanged: sending
             ? null
             : (value) {
-                values[field.key] = value;
-                if (widget.summary != null) setState(() {});
+                change(field, value);
               },
         validator: validate,
       );
+    }
+    if (field.kind == FieldKind.rating) {
+      final current = whole(values[field.key]);
+      final colors = Theme.of(context).colorScheme;
+      return StackGroup([
+        Text(
+          '${field.label} · $current dari 5',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            for (var score = 1; score <= 5; score++)
+              Semantics(
+                selected: current == score,
+                child: IconButton(
+                  tooltip: '$score bintang',
+                  onPressed: sending
+                      ? null
+                      : () => change(field, score, forceRebuild: true),
+                  style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                  icon: Icon(
+                    score <= current
+                        ? Icons.star_rounded
+                        : Icons.star_border_rounded,
+                    color: score <= current
+                        ? colors.primary
+                        : colors.onSurfaceVariant,
+                    size: 30,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (fieldErrors[field.key] case final message?)
+          Text(message, style: TextStyle(color: colors.error)),
+      ], gap: 2);
     }
     if (field.kind == FieldKind.image) {
       return actionButton(
@@ -152,9 +218,12 @@ class _FormViewState extends State<FormView> {
             : (value) => setState(() => values[field.key] = value),
       );
     }
+    final reveal = revealed.contains(field.key);
     return TextFormField(
       initialValue: text(values[field.key]),
       enabled: !sending,
+      maxLength: field.maxLength,
+      autofillHints: field.autofill == null ? null : [field.autofill!],
       obscureText: field.kind == FieldKind.secret && !reveal,
       minLines: field.kind == FieldKind.multiline ? 2 : 1,
       maxLines: field.kind == FieldKind.multiline ? 5 : 1,
@@ -169,10 +238,14 @@ class _FormViewState extends State<FormView> {
       },
       decoration: InputDecoration(
         labelText: field.label,
+        prefixIcon: field.icon == null ? null : Icon(field.icon, size: 20),
+        errorText: fieldErrors[field.key],
         suffixIcon: field.kind == FieldKind.secret
             ? IconButton(
                 tooltip: reveal ? 'Sembunyikan sandi' : 'Tampilkan sandi',
-                onPressed: () => setState(() => reveal = !reveal),
+                onPressed: () => setState(() {
+                  if (!revealed.remove(field.key)) revealed.add(field.key);
+                }),
                 icon: Icon(
                   reveal
                       ? Icons.visibility_off_outlined
@@ -182,10 +255,18 @@ class _FormViewState extends State<FormView> {
             : null,
       ),
       validator: validate,
-      onChanged: (value) => values[field.key] = field.kind == FieldKind.secret
-          ? value
-          : value.trim(),
+      onChanged: (value) =>
+          change(field, field.kind == FieldKind.secret ? value : value.trim()),
     );
+  }
+
+  void change(FormFieldSpec field, Object? value, {bool forceRebuild = false}) {
+    values[field.key] = value;
+    if (fieldErrors.remove(field.key) != null ||
+        widget.summary != null ||
+        forceRebuild) {
+      setState(() {});
+    }
   }
 
   @override
@@ -198,9 +279,12 @@ class _FormViewState extends State<FormView> {
         if (widget.summary != null) widget.summary!(values),
         if (widget.extraFields != null) widget.extraFields!(!sending),
         if (error != null)
-          Text(
-            error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         FilledButton(
           onPressed: sending ? null : submit,
@@ -214,15 +298,6 @@ class _FormViewState extends State<FormView> {
         if (widget.footer != null) widget.footer!(!sending),
       ]),
     );
-    if (widget.embedded) return Block(child: form);
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: form,
-    );
+    return widget.embedded ? Block(child: form) : form;
   }
 }

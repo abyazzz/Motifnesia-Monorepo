@@ -17,14 +17,27 @@ class ForgotPasswordPage extends StatelessWidget {
       title: 'Atur ulang sandi',
       submitLabel: 'Simpan sandi',
       fields: const [
-        FormFieldSpec('username', 'Username atau email'),
+        FormFieldSpec(
+          'username',
+          'Username atau email',
+          icon: Icons.person_outline_rounded,
+          autofill: AutofillHints.username,
+        ),
         securityQuestionField,
         securityAnswerField,
-        FormFieldSpec('new_password', 'Sandi baru', kind: FieldKind.secret),
+        FormFieldSpec(
+          'new_password',
+          'Sandi baru',
+          kind: FieldKind.secret,
+          icon: Icons.lock_outline_rounded,
+          autofill: AutofillHints.newPassword,
+        ),
         FormFieldSpec(
           'new_password_confirmation',
           'Ulangi sandi baru',
           kind: FieldKind.secret,
+          icon: Icons.lock_outline_rounded,
+          autofill: AutofillHints.newPassword,
         ),
       ],
       onSubmit: (fields, _) => submitAndReturnToLogin(
@@ -32,8 +45,9 @@ class ForgotPasswordPage extends StatelessWidget {
         arguments.session.api,
         '/forgot',
         fields,
+        nextPath: arguments.nextPath,
       ),
-      links: const [LoginReturn()],
+      links: [LoginReturn(nextPath: arguments.nextPath)],
     );
   }
 }

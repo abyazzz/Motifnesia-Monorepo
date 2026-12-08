@@ -17,14 +17,39 @@ class RegisterPage extends StatelessWidget {
       title: 'Daftar akun',
       submitLabel: 'Buat akun',
       fields: const [
-        FormFieldSpec('username', 'Username'),
-        FormFieldSpec('full_name', 'Nama lengkap', required: false),
-        FormFieldSpec('email', 'Email', kind: FieldKind.email),
-        FormFieldSpec('password', 'Sandi', kind: FieldKind.secret),
+        FormFieldSpec(
+          'username',
+          'Username',
+          icon: Icons.person_outline_rounded,
+          autofill: AutofillHints.newUsername,
+        ),
+        FormFieldSpec(
+          'full_name',
+          'Nama lengkap',
+          required: false,
+          icon: Icons.badge_outlined,
+          autofill: AutofillHints.name,
+        ),
+        FormFieldSpec(
+          'email',
+          'Email',
+          kind: FieldKind.email,
+          icon: Icons.mail_outline_rounded,
+          autofill: AutofillHints.email,
+        ),
+        FormFieldSpec(
+          'password',
+          'Sandi',
+          kind: FieldKind.secret,
+          icon: Icons.lock_outline_rounded,
+          autofill: AutofillHints.newPassword,
+        ),
         FormFieldSpec(
           'password_confirmation',
           'Ulangi sandi',
           kind: FieldKind.secret,
+          icon: Icons.lock_outline_rounded,
+          autofill: AutofillHints.newPassword,
         ),
         securityQuestionField,
         securityAnswerField,
@@ -34,8 +59,9 @@ class RegisterPage extends StatelessWidget {
         arguments.session.api,
         '/register',
         fields,
+        nextPath: arguments.nextPath,
       ),
-      links: const [LoginReturn()],
+      links: [LoginReturn(nextPath: arguments.nextPath)],
     );
   }
 }

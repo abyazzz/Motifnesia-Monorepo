@@ -13,3 +13,5 @@ Alur pengiriman memakai pesanan uji yang ditandai lunas. Browser memeriksa penge
 Tambahkan `--procurement-only` untuk menguji alur Gudang. Tes membuat pengadaan tanpa Supplier, membuka review PDF di tab baru, mengunduh PO dari daftar, memperbarui status, menerapkan stok gudang, lalu menyesuaikan semua varian yang berselisih. Dua jenis lengan untuk ukuran yang sama memiliki qty terpisah di PO dan di gudang. PDF dan screenshot tersimpan dalam folder sementara yang dicetak setelah tes.
 
 Tahap 7 menguji pengajuan retur dengan dua foto, navigasi dan zoom galeri, reservasi pengganti, bukti paket retur, pemeriksaan Gudang, dan nomor resi pengganti. Jalur refund memakai produk tanpa stok untuk menguji pencatatan bukti oleh Finance dan pembacaan bukti pada akun pelanggan.
+
+Tahap 9–10 menguji draft lampiran produk sampai muncul di chat admin, balasan, pratinjau dan pengiriman promo ke Live Chat, notifikasi berdasarkan peran, laporan gudang, dan CSV penjualan dengan refund pada periode transfer.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:motifnesia_mobile/app/routes/app_router.dart';
 import 'package:motifnesia_mobile/app/routes/navigation.dart';
 import 'package:motifnesia_mobile/core/api/api_contract.dart';
 import 'package:motifnesia_mobile/shared/layouts/api_page.dart';
@@ -30,19 +31,44 @@ class _NotificationsPageState extends ApiPageState<NotificationsPage> {
         NotificationCard(
           notification: item,
           actions: [
-            if (clientPath(item['link']) case final String link)
-              actionButton('Lihat detail', Icons.open_in_new, () async {
-                if (!truth(item['is_read'])) {
-                  await action(
-                    '/notifications/${idOf(item)}/read',
-                    refresh: false,
-                  );
-                }
-                if (mounted) openPage(context, link);
-              }),
+            if (_link(item) case final String link)
+              actionButton(
+                'Lihat detail',
+                Icons.chevron_right,
+                busy
+                    ? null
+                    : () {
+                        if (truth(item['is_read'])) {
+                          openPage(context, link);
+                        } else {
+                          action(
+                            '/notifications/${idOf(item)}/read',
+                            onSuccess: () => openPage(context, link),
+                          );
+                        }
+                      },
+              )
+            else if (!truth(item['is_read']))
+              actionButton(
+                'Tandai dibaca',
+                Icons.done,
+                busy ? null : () => action('/notifications/${idOf(item)}/read'),
+              ),
           ],
         ),
       pagination(data['notifications']),
     ]);
+  }
+
+  String? _link(Json notification) {
+    final context = asMap(notification['data']);
+    if (notification['type'] == 'return' && whole(context['return_id']) > 0) {
+      return '/returns/${context['return_id']}';
+    }
+    final value = permittedCustomerPath(notification['link']);
+    if (value == '/profile' && notification['type'] == 'order')
+      return '/orders';
+    if (value == '/returns') return '/orders?tab=returns';
+    return value;
   }
 }

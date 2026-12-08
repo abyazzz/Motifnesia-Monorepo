@@ -62,10 +62,17 @@ try {
         assert(!exceptionDetails, exceptionDetails?.exception?.description ?? exceptionDetails?.text);
         return result.value;
     };
-    const pathname = (expected) => waitFor(
-        () => evaluate(`location.pathname === ${JSON.stringify(expected)} && document.readyState === 'complete'`),
-        'halaman '+expected,
-    );
+    const pathname = async (expected) => {
+        try {
+            await waitFor(
+                () => evaluate(`location.pathname === ${JSON.stringify(expected)} && document.readyState === 'complete'`),
+                'halaman '+expected,
+            );
+        } catch (error) {
+            const current = await evaluate('location.pathname + " (" + document.readyState + ")"');
+            throw new Error(`${error.message} Halaman yang terbuka: ${current}.`, { cause: error });
+        }
+    };
     const go = async (endpoint, target = endpoint) => {
         const result = await command('Page.navigate', { url: webOrigin + endpoint });
         // Chrome can report ERR_ABORTED when another navigation follows a redirect.
@@ -116,6 +123,14 @@ try {
             })()
         `);
         await click('.item-checkbox');
+        assert.equal(await evaluate('document.querySelector("[data-original-item-total]").textContent.trim()'), 'Rp 200.000');
+        assert.equal(await evaluate('document.querySelector("[data-item-total]").textContent.trim()'), 'Rp 150.000');
+        await click('.btn-qty-plus');
+        await waitFor(() => evaluate('document.querySelector("#total-display").textContent === "Rp 300.000"'), 'subtotal terpilih mengikuti jumlah barang');
+        assert.equal(await evaluate('document.querySelector("[data-original-item-total]").textContent.trim()'), 'Rp 400.000');
+        assert.equal(await evaluate('document.querySelector("[data-item-total]").textContent.trim()'), 'Rp 300.000');
+        await click('.btn-qty-minus');
+        await waitFor(() => evaluate('document.querySelector("#total-display").textContent === "Rp 150.000"'), 'subtotal kembali ke satu barang');
         await changeVariant('.cart-sleeve', 'pendek');
         await waitFor(() => dbValue('select jenis_lengan from shopping_card') === 'pendek', 'jenis lengan diperbarui');
         await waitFor(() => evaluate('document.querySelector(".cart-size option[value=L]")?.disabled === false && document.querySelector(".item-checkbox").checked'), 'opsi ukuran dan pilihan item lengan pendek');
@@ -129,6 +144,9 @@ try {
 
         await click('form[action$="/cart/checkout"] button[type="submit"]');
         await pathname('/checkout');
+        assert.equal(await evaluate('document.querySelectorAll("[data-original-item-total]").length'), 1);
+        assert.equal(await evaluate('document.querySelector("[data-original-item-total]").textContent.trim()'), 'Rp 200.000');
+        assert.equal(await evaluate('document.querySelector("[data-item-total]").textContent.trim()'), 'Rp 150.000');
         await click('#checkout-add-address');
         await waitFor(() => evaluate('document.querySelector("#checkout-address-dialog").open'), 'modal alamat checkout');
         for (const [selector, value] of Object.entries({
@@ -142,6 +160,7 @@ try {
         await waitFor(() => evaluate('document.querySelectorAll("#checkout-addresses input").length === 2'), 'alamat baru tersimpan');
         assert.equal(await evaluate('document.querySelector("#checkout-addresses input:checked").value'), '2');
         await click('input[name="metode_pengiriman"][value="1"]');
+        const checkoutTotal = await evaluate('document.querySelector("#total_display").textContent.replace(/[^0-9]/g, "")');
         assert.deepEqual(await evaluate(`
             Array.from(document.querySelectorAll('input[name="metode_pembayaran"]'), input => input.labels[0].textContent.trim())
         `), ['Mandiri Bill Payment', 'QRIS']);
@@ -159,6 +178,7 @@ try {
         await contains('Lengan Panjang · Ukuran M · 1 pcs');
         assert.equal(await evaluate('document.querySelector("#payment_number, #payment_proof") === null'), true);
         assert.equal(dbValue('select payment_status from orders where id=1'), 'pending');
+        assert.equal(dbValue('select cast(total_bayar as integer) from orders where id=1'), checkoutTotal);
         assert.equal(dbValue('select midtrans_channel from orders where id=1'), 'echannel');
         assert.equal(dbValue('select midtrans_snap_token from orders where id=1'), '');
         assert.match(dbValue('select alamat from orders where id=1'), /Jalan Tenun Nomor 77/);
@@ -218,9 +238,7 @@ try {
         await fill('dialog[open] [name=carrier]', 'Ekspedisi Uji');
         const packagePhoto = path.join(artifacts, 'foto-paket-uji.png');
         await writeFile(packagePhoto, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/k9sAAAAASUVORK5CYII=', 'base64'));
-        const { root: dom } = await command('DOM.getDocument');
-        const { nodeId } = await command('DOM.querySelector', { nodeId: dom.nodeId, selector: 'dialog[open] input[type=file]' });
-        await command('DOM.setFileInputFiles', { nodeId, files: [packagePhoto] });
+        await selectFiles('dialog[open] input[type=file]', [packagePhoto]);
         await click('dialog[open] button[type=submit]');
         await contains('Tandai Dikirim');
         await click('[data-shipment-order="1"]');
@@ -256,9 +274,15 @@ try {
     }
 
     const selectFiles = async (selector, files) => {
-        const { root: dom } = await command('DOM.getDocument');
-        const { nodeId } = await command('DOM.querySelector', { nodeId: dom.nodeId, selector });
-        await command('DOM.setFileInputFiles', { nodeId, files });
+        await waitFor(async () => {
+            const { result } = await command('Runtime.evaluate', {
+                expression: `document.querySelector(${JSON.stringify(selector)})`,
+            });
+            if (!result.objectId) return false;
+            await command('DOM.setFileInputFiles', { objectId: result.objectId, files });
+            await command('Runtime.releaseObject', { objectId: result.objectId });
+            return true;
+        }, 'input foto '+selector);
     };
 
     async function verifyReturns() {
@@ -365,7 +389,7 @@ try {
         await login('finance', '/admin/payments');
         await go('/admin/refunds');
         await contains('Catat Bukti Transfer');
-        const date = dbValue("select substr(received_at,1,10) from returns where return_stage='processing_refund'");
+        const date = dbValue("select date(received_at, '+7 hours') from returns where return_stage='processing_refund'");
         await fill('[name=refunded_at]', date);
         await fill('[name=refund_reference]', 'REFUND-BROWSER');
         await selectFiles('[name=refund_proof]', [photo]);
@@ -382,7 +406,7 @@ try {
 
     async function verifySamePriceChoice() {
         const replacementId = dbValue(`insert into produk (nama_produk, harga, kategori, is_active)
-            select 'Batik Pengganti Seharga', harga, kategori, 1 from produk where id=1 returning id`);
+            select 'Batik Pengganti Seharga', coalesce(harga_diskon, harga), kategori, 1 from produk where id=1 returning id`);
         const variantId = dbValue(`insert into product_size_stocks (produk_id, jenis_lengan, ukuran, stok)
             values (${replacementId}, 'pendek', 'M', 2) returning id`);
         dbValue(`insert into warehouse_stocks (produk_id, jenis_lengan, ukuran, stok)
@@ -399,6 +423,69 @@ try {
         console.log('Lulus: persetujuan saat stok asli habis menampilkan dua opsi pelanggan, lalu produk seharga dapat dipilih.');
     }
 
+    async function verifyMembership() {
+        await go('/membership');
+        await contains('Level membership gratis');
+        await fill('form[action$="/membership/register"] [name=phone]', '081234567891');
+        await click('form[action$="/membership/register"] button[type=submit]');
+        await contains('Membership berhasil diaktifkan.');
+
+        await login('kasir', '/admin/order-status');
+        await go('/admin/memberships');
+        await click('a[href$="/admin/membership-program"]');
+        await contains('Paket berbayar');
+        const planForm = 'form[action$="/membership-program/plans/1"]';
+        await fill(planForm + ' [name=price]', '32000');
+        await click(planForm + ' button');
+        await contains('Paket membership diperbarui.');
+
+        await login('customer', '/homePage');
+        await go('/membership');
+        await contains('Rp32.000 untuk 30 hari');
+        await click('form[action$="/membership/plans/1/buy"] button');
+        await contains('Pembayaran Premium');
+        await contains('Pembayaran Midtrans Sandbox belum tersedia.');
+        assert.equal(dbValue('select total_bayar from membership_purchases'), '32000');
+        console.log('Lulus: pendaftaran gratis, pengaturan paket oleh Kasir, dan pembelian paket dengan harga terbaru di Web.');
+    }
+
+    async function verifyMemberPrices() {
+        dbValue("update users set total_spending=2000000 where name='customer' returning id");
+        dbValue(`update membership_purchases set payment_status='verified', paid_at=current_timestamp,
+            starts_at=datetime('now','-1 day'), ends_at=datetime('now','+29 days') returning id`);
+        dbValue('update produk set harga=180000, harga_diskon=null, diskon_persen=0 where id=1 returning id');
+
+        await go('/products/1');
+        await click('.size-btn[data-size="M"][data-sleeve="panjang"]');
+        await click('#btnAddToCart');
+        await waitFor(() => dbValue('select qty from shopping_card') === '1', 'produk masuk ke keranjang member');
+        await go('/cart');
+        await click('.item-checkbox');
+        const readPrice = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).textContent.trim()`);
+        assert.equal(await readPrice('del[data-original-item-total]'), 'Rp 180.000');
+        assert.equal(await evaluate('getComputedStyle(document.querySelector("del[data-original-item-total]")).textDecorationLine'), 'line-through');
+        assert.equal(await evaluate('document.querySelector("[data-item-price-comparison]").hidden'), false);
+        assert.equal(await readPrice('[data-item-total]'), 'Rp 167.400');
+        assert.equal(await readPrice('#total-display'), 'Rp 167.400');
+
+        await click('.btn-qty-plus');
+        await waitFor(() => readPrice('#total-display').then(total => total === 'Rp 334.800'), 'subtotal member mengikuti jumlah barang');
+        assert.equal(await readPrice('del[data-original-item-total]'), 'Rp 360.000');
+        await click('form[action$="/cart/checkout"] button[type="submit"]');
+        await pathname('/checkout');
+        assert.equal(await readPrice('del[data-original-item-total]'), 'Rp 360.000');
+        assert.equal(await evaluate('getComputedStyle(document.querySelector("del[data-original-item-total]")).textDecorationLine'), 'line-through');
+        assert.equal(await readPrice('[data-item-total]'), 'Rp 334.800');
+        assert.equal(await readPrice('#subtotal_display'), 'Rp 334.800');
+        await click('input[name="metode_pengiriman"][value="1"]');
+        assert.equal(await readPrice('#total_display'), 'Rp 354.800');
+        await click('input[name="metode_pembayaran"]');
+        await click('#btn_bayar');
+        await pathname('/payment');
+        assert.equal(dbValue('select cast(total_bayar as integer) from orders order by id desc limit 1'), '354800');
+        console.log('Lulus: harga asli tercoret, harga setelah diskon member, dan total checkout sesuai nominal pesanan.');
+    }
+
     async function verifyProcurement() {
         await login('gudang', '/admin/warehouse');
         await command('Emulation.setDeviceMetricsOverride', {
@@ -406,9 +493,9 @@ try {
         });
         assert.equal(await evaluate(`fetch('/admin/suppliers').then(response => response.status)`), 404);
         await go('/admin/warehouse-reports');
-        await contains('Ringkasan Persediaan');
+        await contains('Saldo Stok Saat Ini');
         await go('/admin/warehouse-reports?tab=procurements', '/admin/warehouse-reports');
-        await contains('Ringkasan Pengadaan');
+        await contains('Purchase Order');
         await go('/admin/return-inspections');
         await contains(procurementOnly ? 'Belum ada retur yang sudah mengirim bukti' : 'Produk pengganti dikirim');
 
@@ -433,6 +520,7 @@ try {
             await evaluate(`document.querySelector(${JSON.stringify(selector)})
                 .dispatchEvent(new Event('input', { bubbles: true }))`);
         }
+        await fill('[name="items[1][pendek][unit_cost]"]', '70000');
         await fill('#procurementNote', 'Isi ulang koleksi batik');
         assert.equal(await evaluate('document.getElementById("procurementGrandTotal").textContent'), '8');
         assert.equal(await evaluate('document.getElementById("createProcurement").textContent.trim()'), 'Buat Pengadaan');
@@ -490,6 +578,10 @@ try {
         assert.equal(longWarehouse(), initialLongWarehouse + 3);
         assert.equal(longSystem(), initialLongSystem);
         await screenshot('daftar-pengadaan');
+        await go('/admin/warehouse-reports?tab=procurements', '/admin/warehouse-reports');
+        await click('details summary');
+        await contains('Rp 70.000,00');
+        await contains('Rp 350.000,00');
         await go('/admin/warehouse');
         await screenshot('persediaan-gudang');
         await go('/admin/stock-opname');
@@ -505,15 +597,71 @@ try {
         console.log('Lulus: buat pengadaan, review dan unduh PDF, status, penerapan ke gudang, dan opname massal.');
     }
 
+    async function verifyChatAndReports() {
+        await login('customer_chat', '/homePage');
+        await go('/products/1');
+        await click('#btnAskProduct');
+        await pathname('/chat');
+        await contains('Lampiran produk · Belum terkirim');
+        await contains('Batik Browser Test');
+        assert.equal(dbValue('select count(*) from chat_messages'), '0');
+        await fill('[data-chat-input]', 'Apakah ukuran M masih tersedia?');
+        await click('[data-chat-form] button[type="submit"]');
+        await contains('Apakah ukuran M masih tersedia?');
+        assert.equal(dbValue('select count(*) from chat_messages'), '1');
+        assert.equal(await evaluate('Boolean(document.querySelector("[data-chat-draft]"))'), false);
+        await screenshot('chat-produk');
+
+        await login('kasir', '/admin/order-status');
+        await go('/admin/live-chat');
+        await contains('Apakah ukuran M masih tersedia?');
+        await contains('Batik Browser Test');
+        await fill('[data-chat-input]', 'Ukuran M masih tersedia.');
+        await click('[data-chat-form] button[type="submit"]');
+        await contains('Ukuran M masih tersedia.');
+        await go('/admin/membership-broadcast');
+        await fill('input[name="title"]', 'Promo batik akhir pekan');
+        await fill('textarea[name="message"]', 'Cek koleksi batik minggu ini.');
+        await click('#broadcast-preview');
+        await contains('Pratinjau pesan di Live Chat');
+        assert.equal(dbValue('select count(*) from chat_broadcasts'), '0');
+        await click('#broadcast-send');
+        await contains('Promo tersimpan di live chat');
+        assert.equal(dbValue('select count(*) from chat_broadcasts'), '1');
+
+        await login('customer_chat', '/homePage');
+        await go('/chat');
+        await contains('Ukuran M masih tersedia.');
+        await contains('Promo batik akhir pekan');
+        await contains('Cek koleksi batik minggu ini.');
+
+        await login('finance', '/admin/payments');
+        await go('/admin/sales-report');
+        assert.equal(await evaluate(`Array.from(document.querySelectorAll('th'))
+            .some(node => node.textContent.trim() === 'Waktu bayar (WIB)')`), true);
+        await contains('Rincian Refund');
+        const exportUrl = await evaluate(`document.querySelector('a[href*="/sales-report/export"]')?.href ?? null`);
+        assert(exportUrl, 'Tautan ekspor CSV tersedia');
+        const csv = await evaluate(`fetch(${JSON.stringify(exportUrl)}).then(response => response.text())`);
+        assert(csv.includes('Waktu (WIB)') && csv.includes('Refund,'), 'CSV memuat kolom dan baris refund');
+        await go('/admin/notifications');
+        await contains('Pemeriksaan retur selesai. Pengembalian dana menunggu Finance.');
+        assert.equal(await evaluate('document.body.innerText.includes("Pesan pelanggan baru")'), false);
+        console.log('Lulus: draft, lampiran chat, balasan admin, broadcast Live Chat, isolasi inbox, dan ekspor penjualan serta refund.');
+    }
+
     if (!procurementOnly) {
         await verifyCheckoutAndRoles();
         await verifyFulfillment();
         await verifyReturns();
         await verifyRefund();
         await verifySamePriceChoice();
+        await verifyMembership();
+        await verifyMemberPrices();
     }
     await verifyProcurement();
     if (!procurementOnly) {
+        await verifyChatAndReports();
         await command('Emulation.setDeviceMetricsOverride', {
             width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
         });

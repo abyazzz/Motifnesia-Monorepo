@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:motifnesia_mobile/app/routes/navigation.dart';
 import 'package:motifnesia_mobile/core/api/api_contract.dart';
+import 'package:motifnesia_mobile/core/api/motifnesia_api.dart';
 import 'package:motifnesia_mobile/shared/forms/form_view.dart';
 import 'package:motifnesia_mobile/shared/layouts/api_page.dart';
 import 'package:motifnesia_mobile/shared/widgets/layout_blocks.dart';
+import 'package:motifnesia_mobile/shared/widgets/photo.dart';
+import 'package:motifnesia_mobile/views/customer/components/variant.dart';
 
 class CreateReturnPage extends ApiPage {
   const CreateReturnPage(super.arguments, {super.key});
@@ -14,15 +18,23 @@ class CreateReturnPage extends ApiPage {
 class _CreateReturnPageState extends ApiPageState<CreateReturnPage> {
   @override
   Widget buildContent() {
-    final orderItem = asMap(data['orderItem']);
+    final item = asMap(data['orderItem']);
+    final product = asMap(item['produk']);
     return StackGroup([
-      PageHeading(
-        productName(asMap(orderItem['produk'])),
-        subtitle: '${text(orderItem['ukuran'])} × ${text(orderItem['qty'])}',
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Photo(api, productImage(product), width: 56, height: 56),
+        title: Text(productName(product)),
+        subtitle: Text('${variantLabel(item)} · ×${item['qty']}'),
       ),
-      inlineForm(
-        const [
-          FormFieldSpec(
+      const Text(
+        'Unggah 1–3 foto JPG atau PNG, maksimal 2 MB per foto. Pastikan kerusakan, cacat, atau ketidaksesuaian terlihat jelas.',
+      ),
+      FormView(
+        embedded: true,
+        label: 'Ajukan retur',
+        fields: [
+          const FormFieldSpec(
             'reason',
             'Alasan retur',
             kind: FieldKind.choice,
@@ -35,31 +47,51 @@ class _CreateReturnPageState extends ApiPageState<CreateReturnPage> {
               'Lainnya': 'Lainnya',
             },
           ),
-          FormFieldSpec(
-            'action_type',
-            'Solusi yang diinginkan',
-            kind: FieldKind.choice,
-            options: {
-              'Refund': 'Pengembalian dana',
-              'Tukar Barang': 'Tukar barang',
-            },
-          ),
-          FormFieldSpec(
+          const FormFieldSpec(
             'description',
             'Keterangan',
             kind: FieldKind.multiline,
             required: false,
           ),
-          FormFieldSpec(
-            'photo_proof',
-            'Foto produk',
-            kind: FieldKind.image,
-            required: false,
-          ),
+          for (var i = 1; i <= 3; i++)
+            FormFieldSpec(
+              'photo$i',
+              'Foto $i',
+              kind: FieldKind.image,
+              required: i == 1,
+            ),
         ],
-        '/returns',
-        extra: {'order_item_id': uri.pathSegments.last},
-        label: 'Ajukan retur',
+        onSubmit: (fields, files) async {
+          final photos = files.values.toList();
+          if (photos.any(
+            (photo) =>
+                photo.bytes.length > 2 * 1024 * 1024 ||
+                !RegExp(
+                  r'\.(jpe?g|png)$',
+                  caseSensitive: false,
+                ).hasMatch(photo.name),
+          )) {
+            throw const ApiFailure(
+              422,
+              'Pilih foto JPG atau PNG berukuran maksimal 2 MB.',
+              {},
+            );
+          }
+          final result = asMap(
+            await api.request(
+              'POST',
+              '/returns',
+              data: {...fields, 'order_item_id': uri.pathSegments.last},
+              files: {
+                for (final (index, photo) in photos.indexed)
+                  'photos[$index]': photo,
+              },
+            ),
+          );
+          if (!mounted) return;
+          feedback(text(result['message']));
+          replaceStack(context, '/orders?tab=returns');
+        },
       ),
     ]);
   }

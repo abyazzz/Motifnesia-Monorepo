@@ -16,18 +16,8 @@ class SessionController extends ChangeNotifier {
   bool ready = false;
   bool get signedIn => api.token != null;
   String get role => text(viewer['role']);
-  String get home {
-    if (role == 'admin') {
-      return switch (viewer['admin_role']) {
-        'finance' => '/admin/payments',
-        'kasir' => '/admin/order-status',
-        _ => clientPath(viewer['home']) ?? '/admin/notifications',
-      };
-    }
-    return clientPath(viewer['home']) ?? '/homePage';
-  }
-
-  bool allows(String ability) => asList(viewer['abilities']).contains(ability);
+  String get home => '/homePage';
+  int get unreadNotifications => whole(viewer['unread_notifications']);
 
   Future<void> restore() async {
     if (!kIsWeb) {
@@ -35,7 +25,7 @@ class SessionController extends ChangeNotifier {
         api.token = await _storage.read(key: _storageKey);
         if (signedIn) {
           viewer = asMap((await api.get('/viewer'))['viewer']);
-          if (viewer.isEmpty) clear();
+          if (role != 'customer') await logout();
         }
       } on Exception {
         clear();
@@ -51,7 +41,20 @@ class SessionController extends ChangeNotifier {
     if (token.isEmpty)
       throw const ApiFailure(0, 'Token masuk tidak tersedia.', {});
     api.token = token;
-    viewer = asMap(result['viewer']);
+    final account = asMap(result['viewer']);
+    if (account['role'] != 'customer') {
+      try {
+        await logout();
+      } on ApiFailure {
+        // The local session was already cleared by logout.
+      }
+      throw const ApiFailure(
+        403,
+        'Aplikasi Mobile khusus pelanggan. Gunakan Web untuk akun internal.',
+        {},
+      );
+    }
+    viewer = account;
     if (!kIsWeb) unawaited(_persist(token));
     notifyListeners();
     return home;

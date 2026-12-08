@@ -8,12 +8,12 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use App\Models\Order;
 use App\Models\OrderReview;
-use App\Models\Produk;
 use App\Models\ProductReturn;
+use App\Models\StockMovement;
 use App\Observers\OrderObserver;
 use App\Observers\ReviewObserver;
-use App\Observers\ProductObserver;
 use App\Observers\ProductReturnObserver;
+use App\Observers\StockMovementObserver;
 
 use Illuminate\Support\Facades\Gate;
 use App\Models\User;
@@ -36,8 +36,8 @@ class AppServiceProvider extends ServiceProvider
         // Register observers untuk auto-generate notifications
         Order::observe(OrderObserver::class);
         OrderReview::observe(ReviewObserver::class);
-        Produk::observe(ProductObserver::class);
         ProductReturn::observe(ProductReturnObserver::class);
+        StockMovement::observe(StockMovementObserver::class);
 
         // Register Admin RBAC Gates
         RateLimiter::for('motifnesia-auth', function (Request $request) {

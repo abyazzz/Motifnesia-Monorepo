@@ -79,6 +79,10 @@
                class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap flex items-center gap-1.5 {{ $currentFilter === 'return' ? 'bg-amber-500 text-white shadow-md' : 'text-slate-400 hover:text-white hover:bg-white/5' }}">
                 <i class="ri-arrow-go-back-line"></i> Retur
             </a>
+            <a href="{{ route('admin.notifications.index', ['filter' => 'chat']) }}"
+               class="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap {{ $currentFilter === 'chat' ? 'bg-amber-500 text-white' : 'text-slate-400 hover:text-white' }}">
+                <i class="ri-chat-3-line"></i> Chat
+            </a>
             <a href="{{ route('admin.notifications.index', ['filter' => 'membership']) }}" 
                class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap flex items-center gap-1.5 {{ $currentFilter === 'membership' ? 'bg-amber-500 text-white shadow-md' : 'text-slate-400 hover:text-white hover:bg-white/5' }}">
                 <i class="ri-vip-crown-line"></i> Membership

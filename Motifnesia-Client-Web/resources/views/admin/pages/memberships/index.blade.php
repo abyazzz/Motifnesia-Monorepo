@@ -4,11 +4,7 @@
 
 @section('content')
 <div class="space-y-6">
-    @if(session('success'))
-        <div class="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 p-4 rounded-xl font-semibold">
-            {{ session('success') }}
-        </div>
-    @endif
+    <x-return-feedback />
 
     <div class="glass-card rounded-2xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
@@ -17,6 +13,7 @@
             </h2>
             <p class="text-slate-400 text-sm mt-1">Customer yang sudah mengaktifkan membership Motifnesia.</p>
         </div>
+        <a href="{{ route('admin.membership-program.index') }}" class="rounded-lg bg-amber-400 px-4 py-2 font-semibold text-slate-900">Atur Program Membership</a>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -66,6 +63,7 @@
                             </td>
                             <td class="px-6 py-4 text-center">
                                 <span class="font-bold text-amber-400">{{ number_format((int) $member->reward_points, 0, ',', '.') }}</span>
+                                <a href="{{ route('admin.memberships.points.history', $member->id) }}" class="block text-xs text-slate-300 underline">Riwayat Poin</a>
                             </td>
                             <td class="px-6 py-4 text-center">
                                 <span class="px-3 py-1 rounded-lg bg-white/5 text-slate-300 text-xs font-bold">{{ $member->reward_redemptions_count }}</span>
@@ -86,7 +84,7 @@
                                     <form action="{{ route('admin.memberships.points', $member->id) }}" method="POST" class="grid grid-cols-[90px_1fr_auto] gap-2">
                                         @csrf
                                         <input type="number" name="points" placeholder="+/- poin" required class="px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-amber-500">
-                                        <input type="text" name="description" placeholder="Catatan" class="px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                                        <input type="text" name="description" required placeholder="Catatan" class="px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-amber-500">
                                         <button type="submit" class="px-3 py-2 bg-amber-500/10 hover:bg-amber-500 text-amber-400 hover:text-white border border-amber-500/20 rounded-xl text-xs font-bold transition-colors">Adjust</button>
                                     </form>
                                 </div>

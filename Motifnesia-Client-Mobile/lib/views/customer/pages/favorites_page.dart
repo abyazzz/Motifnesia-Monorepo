@@ -38,11 +38,14 @@ class _FavoritesPageState extends ApiPageState<FavoritesPage> {
             ),
             actionGroup([
               actionButton(
-                'Tambah keranjang',
+                'Pilih varian',
                 Icons.add_shopping_cart,
                 busy
                     ? null
-                    : () => action('/favorites/${idOf(favorite)}/add-to-cart'),
+                    : () => openPage(
+                        context,
+                        '/products/${favorite['produk_id']}',
+                      ),
               ),
               actionButton(
                 'Hapus',

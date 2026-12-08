@@ -1,5 +1,9 @@
 @extends('customer.layouts.mainLayout')
 
+@php
+    $tierDiscountPercent = $tierDiscountPercent ?? 0;
+@endphp
+
 @section('container')
 {{-- Load CSS for AOS --}}
 <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css" />
@@ -95,14 +99,16 @@
             <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:24px;">
                 @foreach ($items as $item)
                 @php
-                    $hargaDiskon = $item->produk->harga_diskon ?? $item->produk->harga ?? 0;
-                    $diskonPersen = $item->produk->diskon_persen ?? 0;
+                    $hargaAsli = $item->produk->harga ?? 0;
+                    $hargaDiskon = $item->produk->harga_diskon ?? $hargaAsli;
+                    $subtotalItem = $hargaDiskon * $item->qty;
+                    $diskonMember = floor($subtotalItem * $tierDiscountPercent);
                     $stocks = $item->produk?->is_active ? $item->produk->variant_stocks : [];
                     $productSizes = collect($stocks)->flatMap(fn ($stock) => array_keys($stock))->push($item->ukuran)->all();
                     $sizes = array_intersect(['S', 'M', 'L', 'XL'], $productSizes);
                 @endphp
                 <div class="item-card-wrapper">
-                    <div class="item-card glass-card" data-price="{{ $hargaDiskon }}" data-qty="{{ $item->qty }}">
+                    <div class="item-card glass-card" data-price="{{ $hargaDiskon }}" data-original-price="{{ $hargaAsli }}" data-qty="{{ $item->qty }}">
 
                     {{-- Checkbox --}}
                     <input type="checkbox" name="selected_items[]" value="{{ $item->id }}"
@@ -145,12 +151,6 @@
                                 </select>
                             </label>
                         </div>
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <span style="color:#c9a84c;font-weight:600;font-size:.9rem;">Rp {{ number_format($hargaDiskon, 0, ',', '.') }}</span>
-                            @if($diskonPersen > 0)
-                                <span style="background:rgba(201,168,76,.15);color:#c9a84c;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid rgba(201,168,76,.25);">-{{ $diskonPersen }}%</span>
-                            @endif
-                        </div>
                     </div>
 
                     {{-- Qty Controls --}}
@@ -168,9 +168,8 @@
                     </div>
 
                     {{-- Subtotal --}}
-                    <div style="min-width:120px;text-align:right;flex-shrink:0;">
-                        <div style="font-weight:700;color:#c9a84c;font-size:1rem;">Rp {{ number_format($hargaDiskon * $item->qty, 0, ',', '.') }}</div>
-                    </div>
+                    <x-item-price :original-total="$hargaAsli * $item->qty" :total="$subtotalItem - $diskonMember"
+                                  :member-price="$tierDiscountPercent > 0" :editable="true" />
 
                     {{-- Delete --}}
                     <button type="button" class="btn-delete-item btn-magnetic" data-cart-id="{{ $item->id }}"
@@ -187,7 +186,7 @@
             {{-- Total & Checkout --}}
             <div class="glass-card" style="border-radius:20px;padding:28px;" data-aos="fade-up">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
-                    <span style="color:rgba(255,255,255,.6);font-size:1rem;">Total Terpilih:</span>
+                    <span style="color:rgba(255,255,255,.6);font-size:1rem;">Subtotal Produk Terpilih</span>
                     <span id="total-display" style="font-size:1.5rem;font-weight:700;color:#c9a84c;">Rp 0</span>
                 </div>
                 <button type="submit" class="btn-magnetic" style="width:100%;padding:14px;background:linear-gradient(135deg,#c9a84c,#a8832d);border:none;border-radius:999px;color:#111;font-size:1rem;font-weight:700;cursor:pointer;letter-spacing:.04em;transition:all .25s;"
@@ -324,15 +323,36 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+    const tierDiscountPercent = @json($tierDiscountPercent);
+
+    function formatRupiah(value) {
+        return 'Rp ' + value.toLocaleString('id-ID', { maximumFractionDigits: 0 });
+    }
+
     function calculateTotal() {
-        let total = 0;
-        document.querySelectorAll('.item-checkbox:checked').forEach(checkbox => {
-            const card = checkbox.closest('.item-card');
-            const price = parseInt(card.getAttribute('data-price'));
-            const qty = parseInt(card.getAttribute('data-qty'));
-            total += price * qty;
+        const totalDisplay = document.getElementById('total-display');
+        if (!totalDisplay) return;
+
+        let selectedSubtotal = 0;
+        let selectedDiscount = 0;
+        document.querySelectorAll('.item-card').forEach(card => {
+            const qty = Number(card.dataset.qty);
+            const subtotal = Number(card.dataset.price) * qty;
+            const original = Number(card.dataset.originalPrice) * qty;
+            let memberDiscount = Math.floor(subtotal * tierDiscountPercent);
+            if (card.querySelector('.item-checkbox').checked) {
+                selectedSubtotal += subtotal;
+                // Match checkout rounding over the selected rows in the same order.
+                const discountSoFar = Math.floor(selectedSubtotal * tierDiscountPercent);
+                memberDiscount = discountSoFar - selectedDiscount;
+                selectedDiscount = discountSoFar;
+            }
+            const itemTotal = subtotal - memberDiscount;
+            card.querySelector('[data-item-price-comparison]').hidden = original <= itemTotal;
+            card.querySelector('[data-original-item-total]').textContent = formatRupiah(original);
+            card.querySelector('[data-item-total]').textContent = formatRupiah(itemTotal);
         });
-        document.getElementById('total-display').textContent = 'Rp ' + total.toLocaleString('id-ID');
+        totalDisplay.textContent = formatRupiah(selectedSubtotal - selectedDiscount);
     }
 
     const restoredSelection = JSON.parse(sessionStorage.getItem('cart-variant-selection') || '[]');
@@ -449,9 +469,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (qtyDisplay) qtyDisplay.value = qty;
                 qtyControls.querySelectorAll('button').forEach(b => b.setAttribute('data-qty', qty));
                 card.setAttribute('data-qty', qty);
-                const price = parseInt(card.getAttribute('data-price'));
-                const subtotalEl = card.querySelector('[style*="font-weight:700;color:#c9a84c"]');
-                if (subtotalEl) subtotalEl.textContent = 'Rp ' + (price * qty).toLocaleString('id-ID');
                 calculateTotal();
             } else { alert(data.message || 'Gagal update qty'); }
         }).catch(err => alert('Terjadi kesalahan update qty: ' + err.message));

@@ -1,20 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:motifnesia_mobile/app/routes/admin_routes.dart';
 import 'package:motifnesia_mobile/app/routes/app_route.dart';
 import 'package:motifnesia_mobile/app/routes/auth_routes.dart';
 import 'package:motifnesia_mobile/app/routes/customer_routes.dart';
 import 'package:motifnesia_mobile/app/routes/navigation.dart';
-import 'package:motifnesia_mobile/app/routes/supplier_routes.dart';
 import 'package:motifnesia_mobile/core/api/api_contract.dart';
 import 'package:motifnesia_mobile/core/session/session_controller.dart';
 import 'package:motifnesia_mobile/shared/widgets/layout_blocks.dart';
+import 'package:motifnesia_mobile/shared/layouts/app_scaffold.dart';
 
-const _routes = [
-  ...customerRoutes,
-  ...authRoutes,
-  ...adminRoutes,
-  ...supplierRoutes,
-];
+const _routes = [...customerRoutes, ...authRoutes];
 
 class AppRouter {
   const AppRouter({required this.session, required this.toggleTheme});
@@ -41,26 +35,11 @@ class AppRouter {
     var current = path;
     if (current == '/' ||
         (session.signedIn &&
-            authRoutes.any((route) => route.route == current))) {
+            authRoutes.any(
+              (route) => route.accepts(Uri.parse(current).path),
+            ))) {
       current = session.home;
     }
-    if (current == '/admin/daftar-produk') {
-      current = '/admin/product-management';
-    }
-    if (current == '/homePage' && session.role == 'admin') {
-      current = session.home;
-    }
-
-    if (Uri.parse(current).path == '/admin/order-status' &&
-        session.role == 'admin' &&
-        !session.allows('is-kasir')) {
-      current = switch (session.viewer['admin_role']) {
-        'finance' => '/admin/payments',
-        'gudang' => '/admin/packing',
-        _ => current,
-      };
-    }
-
     final uri = Uri.parse(current);
     AppRoute? route;
     for (final candidate in _routes) {
@@ -78,6 +57,35 @@ class AppRouter {
     }
 
     if (route.role != null && !session.signedIn) {
+      if (AppScaffold.tabs.any((tab) => tab.$1 == uri.path)) {
+        return AppScaffold(
+          arguments: PageArguments(
+            route: route,
+            uri: uri,
+            session: session,
+            toggleTheme: toggleTheme,
+          ),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Notice(
+                icon: route.icon,
+                title: 'Masuk untuk membuka ${route.title}',
+                end: FilledButton(
+                  onPressed: () => openPage(
+                    context,
+                    Uri(
+                      path: '/login',
+                      queryParameters: {'next': current},
+                    ).toString(),
+                  ),
+                  child: const Text('Masuk'),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
       return loginRoute.builder(
         PageArguments(
           route: loginRoute,
@@ -89,19 +97,6 @@ class AppRouter {
       );
     }
 
-    if ((route.role != null && route.role != session.role) ||
-        (route.ability != null && !session.allows(route.ability!))) {
-      return FullMessage(
-        'Halaman ini tidak tersedia untuk peran Anda.',
-        onBack: () => replaceStack(context, session.home),
-      );
-    }
-
-    final menu = switch (session.role) {
-      '' || 'customer' => customerRoutes,
-      'admin' => adminRoutes,
-      _ => supplierRoutes,
-    };
     return KeyedSubtree(
       key: ValueKey(current),
       child: route.builder(
@@ -110,9 +105,19 @@ class AppRouter {
           uri: uri,
           session: session,
           toggleTheme: toggleTheme,
-          menu: menu,
+          nextPath: authRoutes.any((route) => route.accepts(uri.path))
+              ? permittedCustomerPath(uri.queryParameters['next'])
+              : null,
         ),
       ),
     );
   }
+}
+
+String? permittedCustomerPath(Object? value) {
+  final candidate = clientPath(value);
+  if (candidate == null) return null;
+  return customerRoutes.any((route) => route.accepts(Uri.parse(candidate).path))
+      ? candidate
+      : null;
 }

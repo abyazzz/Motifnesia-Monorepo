@@ -18,6 +18,7 @@ class StockProcurementItem extends Model
         'qty_l',
         'qty_xl',
         'total_qty',
+        'unit_cost',
     ];
 
     protected $casts = [
@@ -26,6 +27,7 @@ class StockProcurementItem extends Model
         'qty_l' => 'integer',
         'qty_xl' => 'integer',
         'total_qty' => 'integer',
+        'unit_cost' => 'decimal:2',
     ];
 
     public function procurement()

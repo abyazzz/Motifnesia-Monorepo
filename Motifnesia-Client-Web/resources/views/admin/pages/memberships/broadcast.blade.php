@@ -1,105 +1,101 @@
 @extends('admin.layouts.mainLayout')
 
-@section('title', 'Broadcast Promo Member')
+@section('title', 'Broadcast Promosi')
 
 @section('content')
 <div class="space-y-6">
     @if(session('success'))
-        <div class="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 p-4 rounded-xl font-semibold">
-            {{ session('success') }}
-        </div>
+        <p role="status" class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-emerald-400">{{ session('success') }}</p>
     @endif
-
-    <div class="glass-card rounded-2xl p-5">
-        <h2 class="text-xl font-bold text-white flex items-center gap-2">
-            <i class="ri-megaphone-line text-amber-500"></i> Broadcast Promo Member
-        </h2>
-        <p class="text-slate-400 text-sm mt-1">Kirim promo member lewat email otomatis. Notifikasi internal tetap dibuat sebagai arsip di akun customer.</p>
-    </div>
-
-    @if(in_array(config('mail.default'), ['log', 'array'], true))
-        <div class="bg-amber-500/10 border border-amber-500/20 text-amber-700 p-4 rounded-xl font-semibold">
-            Mailer masih mode {{ config('mail.default') }}. Email akan tercatat di log Laravel, belum terkirim ke inbox asli.
-        </div>
-    @endif
-
     @if($errors->any())
-        <div class="bg-red-500/10 border border-red-500/20 text-red-300 p-4 rounded-xl">
+        <div role="alert" class="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-red-300">
             @foreach($errors->all() as $error)
-                <div>{{ $error }}</div>
+                <p>{{ $error }}</p>
             @endforeach
         </div>
     @endif
 
-    <form action="{{ route('admin.membership-broadcast.store') }}" method="POST" class="glass-card rounded-3xl p-6 space-y-5">
+    <form id="broadcast-form" action="{{ route('admin.membership-broadcast.store') }}" method="POST" class="glass-card max-w-3xl space-y-5 rounded-3xl p-5 sm:p-6">
         @csrf
+        <input type="hidden" name="request_id" value="{{ old('request_id', $requestId) }}">
         <div>
-            <label class="block text-sm font-bold text-slate-300 mb-2">Judul Promo</label>
-            <input type="text" name="title" value="{{ old('title') }}" required class="w-full px-4 py-3 bg-slate-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-amber-500" placeholder="Contoh: Promo Khusus Member Akhir Pekan">
+            <h2 class="text-xl font-bold text-white">Kirim promo ke Live Chat</h2>
+            <p class="mt-1 text-sm text-slate-400">{{ number_format($recipientCount, 0, ',', '.') }} pelanggan akan mendapat pesan di percakapan masing-masing.</p>
         </div>
-        <div>
-            <label class="block text-sm font-bold text-slate-300 mb-2">Pesan Promo</label>
-            <textarea name="message" rows="5" required class="w-full px-4 py-3 bg-slate-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-amber-500" placeholder="Tulis pesan promo untuk member...">{{ old('message', $broadcastMessage) }}</textarea>
-        </div>
-        <div>
-            <label class="block text-sm font-bold text-slate-300 mb-2">Keterangan Email</label>
-            <textarea name="caption" rows="3" class="w-full px-4 py-3 bg-slate-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-amber-500" placeholder="Contoh: Voucher hanya berlaku untuk pembelian batik tertentu sampai akhir bulan.">{{ old('caption', $broadcastCaption ?? '') }}</textarea>
-            <p class="text-slate-500 text-xs mt-2">Keterangan ini akan masuk ke bagian caption/deskripsi email otomatis.</p>
-        </div>
-        <button type="submit" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold transition-colors">
-            <i class="ri-mail-send-line"></i> Kirim Email Member
+        <label class="block text-sm font-semibold text-slate-200">
+            Judul promo
+            <input name="title" value="{{ old('title') }}" required maxlength="255" class="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white">
+        </label>
+        <label class="block text-sm font-semibold text-slate-200">
+            Isi pesan
+            <textarea name="message" rows="5" required maxlength="2000" class="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white">{{ old('message') }}</textarea>
+        </label>
+        <label class="block text-sm font-semibold text-slate-200">
+            Keterangan tambahan (opsional)
+            <textarea name="caption" rows="2" maxlength="1000" class="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white">{{ old('caption') }}</textarea>
+        </label>
+        <button id="broadcast-preview" type="button" class="rounded-xl bg-amber-400 px-5 py-3 font-bold text-slate-950 disabled:opacity-50" @disabled(! $recipientCount)>
+            Pratinjau promo
         </button>
+
+        <dialog id="broadcast-dialog" aria-labelledby="broadcast-title" class="m-auto w-[min(90vw,30rem)] rounded-2xl border border-white/15 bg-slate-900 p-5 text-slate-100 backdrop:bg-black/65">
+            <h3 id="broadcast-title" class="text-lg font-bold">Pratinjau pesan di Live Chat</h3>
+            <div class="my-4 space-y-1 rounded-xl bg-white/5 p-4">
+                <p data-promo-title class="break-words font-bold text-amber-300"></p>
+                <p data-promo-message class="whitespace-pre-wrap break-words text-sm"></p>
+            </div>
+            <div class="flex flex-wrap justify-end gap-2">
+                <button id="broadcast-edit" type="button" class="rounded-xl px-4 py-2 font-semibold">Kembali</button>
+                <button id="broadcast-send" type="button" class="rounded-xl bg-amber-400 px-4 py-2 font-bold text-slate-950">
+                    Kirim ke {{ number_format($recipientCount, 0, ',', '.') }} pelanggan
+                </button>
+            </div>
+        </dialog>
     </form>
 
-    <div class="glass-card rounded-3xl overflow-hidden">
-        <div class="p-5 border-b border-white/10 flex items-center justify-between gap-3">
-            <div>
-                <h3 class="font-bold text-white">Member Aktif</h3>
-                <p class="text-slate-400 text-sm">Email promo akan dikirim otomatis ke member yang punya alamat email.</p>
-            </div>
-            <span class="px-3 py-1 rounded-full bg-white/5 text-slate-300 text-xs font-bold">{{ $members->total() }} member</span>
-        </div>
-        <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left text-sm text-slate-300">
-                <thead class="text-xs uppercase bg-slate-800/50 text-slate-400 border-b border-white/5">
-                    <tr>
-                        <th class="px-6 py-4 font-bold">Member</th>
-                        <th class="px-6 py-4 font-bold">Email</th>
-                        <th class="px-6 py-4 text-center font-bold">Status Email</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-white/5">
-                    @forelse($members as $member)
-                        <tr class="hover:bg-slate-700/40 transition-colors">
-                            <td class="px-6 py-4">
-                                <div class="font-bold text-white">{{ $member->full_name ?: $member->name }}</div>
-                                <div class="text-xs text-slate-500">Bergabung {{ optional($member->membership_joined_at)->format('d M Y') ?? '-' }}</div>
-                            </td>
-                            <td class="px-6 py-4">{{ $member->email ?: '-' }}</td>
-                            <td class="px-6 py-4 text-center">
-                                @if($member->email)
-                                    <span class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-bold">
-                                        <i class="ri-mail-check-line"></i> Siap Dikirim
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-500/10 text-slate-400 border border-slate-500/20 text-xs font-bold">
-                                        <i class="ri-mail-forbid-line"></i> Email Belum Ada
-                                    </span>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="3" class="px-6 py-16 text-center text-slate-500">Belum ada member aktif.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+    <div class="glass-card overflow-hidden rounded-3xl p-5">
+        <h3 class="mb-3 font-bold text-white">Riwayat broadcast</h3>
+        <ul class="divide-y divide-white/10">
+            @forelse($broadcasts as $broadcast)
+                <li class="flex flex-wrap justify-between gap-2 py-3 text-sm">
+                    <span class="break-words font-semibold text-slate-100">{{ $broadcast->title }}</span>
+                    <span class="text-slate-400">{{ $broadcast->created_at->format('d M Y H:i') }} · Tersimpan untuk {{ $broadcast->recipient_count }} pelanggan</span>
+                </li>
+            @empty
+                <li class="py-3 text-sm text-slate-400">Belum ada broadcast Live Chat.</li>
+            @endforelse
+        </ul>
+        {{ $broadcasts->links() }}
     </div>
-
-    @if($members->hasPages())
-        <div class="flex justify-center">{{ $members->links() }}</div>
-    @endif
 </div>
+
+@push('scripts')
+<script>
+    const promoForm = document.getElementById('broadcast-form');
+    const promoDialog = document.getElementById('broadcast-dialog');
+    const promoSend = document.getElementById('broadcast-send');
+    let confirmed = false;
+
+    document.getElementById('broadcast-preview').addEventListener('click', () => {
+        if (!promoForm.reportValidity()) return;
+        const fields = new FormData(promoForm);
+        promoDialog.querySelector('[data-promo-title]').textContent = 'Promo · ' + fields.get('title').trim();
+        promoDialog.querySelector('[data-promo-message]').textContent = [fields.get('message'), fields.get('caption')]
+            .map((value) => value.trim()).filter(Boolean).join('\n\n');
+        promoDialog.showModal();
+    });
+    document.getElementById('broadcast-edit').addEventListener('click', () => promoDialog.close());
+    promoSend.addEventListener('click', () => {
+        confirmed = true;
+        promoForm.requestSubmit();
+    });
+    promoForm.addEventListener('submit', (event) => {
+        if (!confirmed || promoSend.disabled) {
+            event.preventDefault();
+            return;
+        }
+        promoSend.disabled = true;
+    });
+</script>
+@endpush
 @endsection

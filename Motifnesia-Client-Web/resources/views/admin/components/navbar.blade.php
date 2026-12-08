@@ -32,7 +32,9 @@
         {{-- Notification --}}
         <a href="{{ route('admin.notifications.index') }}" class="relative admin-icon-btn transition-colors p-2 rounded-lg">
             <i class="ri-notification-3-line text-2xl"></i>
-            <span class="absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full border-2 admin-notif-border">3</span>
+            @if($unreadNotifications = auth()->user()?->unread_notifications ?? 0)
+                <span class="absolute top-0 right-0 min-w-4 px-1 bg-red-500 text-white text-[10px] font-bold text-center rounded-full border-2 admin-notif-border">{{ $unreadNotifications > 99 ? '99+' : $unreadNotifications }}</span>
+            @endif
         </a>
 
         {{-- User Menu --}}

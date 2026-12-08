@@ -3,204 +3,147 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PointTransaction;
-use App\Models\Produk;
+use App\Models\ProductReturn;
 use App\Models\User;
 use App\Models\UserRewardRedemption;
-use Illuminate\Support\Facades\DB;
+use App\Support\ReportPeriod;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Carbon\Carbon;
 
 class ReportController extends Controller
 {
-    /**
-     * Menampilkan halaman Laporan Penjualan.
-     */
+    private const PAID_TIME = 'COALESCE(paid_at, payment_verified_at)';
+
     public function index(Request $request)
     {
         Gate::authorize('is-finance');
-        // Get filter period
-        $period = $request->get('period', '30'); // default 30 days
-        
-        // Calculate date range
-        $endDate = Carbon::now();
-        $startDate = $this->getStartDate($period, $endDate);
-        
-        // Get metrics
-        $totalRevenue = Order::whereBetween('created_at', [$startDate, $endDate])
-            ->where('payment_status', 'verified')
-            ->sum('total_bayar');
-            
-        $totalOrders = Order::whereBetween('created_at', [$startDate, $endDate])
-            ->where('payment_status', 'verified')
-            ->count();
-            
-        $totalProductsSold = OrderItem::whereHas('order', function($query) use ($startDate, $endDate) {
-                $query->whereBetween('created_at', [$startDate, $endDate])
-                    ->where('payment_status', 'verified');
-            })
-            ->sum('qty');
-            
-        $averageOrderValue = $totalOrders > 0 ? $totalRevenue / $totalOrders : 0;
-        $voucherDiscountTotal = Order::whereBetween('created_at', [$startDate, $endDate])
-            ->where('payment_status', 'verified')
-            ->sum('voucher_discount');
-        $memberOrders = Order::whereBetween('created_at', [$startDate, $endDate])
-            ->where('payment_status', 'verified')
-            ->whereNotNull('membership_redemption_id')
-            ->count();
-        $pointsEarned = PointTransaction::whereBetween('created_at', [$startDate, $endDate])
-            ->where('type', 'earn')
-            ->sum('points');
-        $pointsRedeemed = PointTransaction::whereBetween('created_at', [$startDate, $endDate])
-            ->where('type', 'redeem')
-            ->sum('points');
-        $activeMembers = User::where('is_member', true)
-            ->where('membership_status', 'active')
-            ->count();
-        $vouchersRedeemed = UserRewardRedemption::whereBetween('created_at', [$startDate, $endDate])
-            ->count();
-        
-        // Get orders for table
-        $orders = Order::with(['user', 'orderItems.produk', 'metodePembayaran', 'metodePengiriman', 'membershipRedemption.reward'])
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->where('payment_status', 'verified')
-            ->orderBy('created_at', 'desc')
-            ->get();
-        
-        // Get top products
-        $topProducts = OrderItem::select('produk_id', DB::raw('SUM(qty) as total_sold'), DB::raw('SUM(subtotal) as total_revenue'))
-            ->whereHas('order', function($query) use ($startDate, $endDate) {
-                $query->whereBetween('created_at', [$startDate, $endDate])
-                    ->where('payment_status', 'verified');
-            })
-            ->groupBy('produk_id')
-            ->orderByDesc('total_sold')
-            ->limit(5)
-            ->with('produk')
-            ->get();
-        
-        // Get daily sales for chart (last 7 or 30 days)
-        $chartDays = min((int)$period, 30);
-        $dailySales = Order::selectRaw('DATE(created_at) as date, SUM(total_bayar) as total')
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->where('payment_status', 'verified')
-            ->groupBy('date')
-            ->orderBy('date', 'asc')
-            ->get();
-        
-        // Fill missing dates with 0
-        $chartData = $this->fillMissingDates($dailySales, $startDate, $endDate);
-        
+        $period = ReportPeriod::from($request);
+        $orders = $this->orders($period);
+        $refunds = $this->refunds($period);
+        [$start, $end] = $period->bounds();
+
+        $sales = (clone $orders)->toBase()->selectRaw('COUNT(*) AS count, SUM(total_bayar) AS paid,
+            SUM(voucher_discount) AS discounts, SUM(CASE WHEN membership_redemption_id IS NOT NULL THEN 1 ELSE 0 END) AS vouchers')->first();
+        $totalRevenue = (float) $sales->paid;
+        $totalRefund = (float) (clone $refunds)->sum('refund_amount');
+        $items = OrderItem::whereIn('order_id', (clone $orders)->select('id'));
+        $points = PointTransaction::where('created_at', '>=', $start)->where('created_at', '<', $end)
+            ->selectRaw('type, SUM(points) AS total')->groupBy('type')->pluck('total', 'type');
+
         return $this->page('admin.pages.salesReport', [
+            'filters' => $period->filters(),
             'totalRevenue' => $totalRevenue,
-            'totalOrders' => $totalOrders,
-            'totalProductsSold' => $totalProductsSold,
-            'averageOrderValue' => $averageOrderValue,
-            'voucherDiscountTotal' => $voucherDiscountTotal,
-            'memberOrders' => $memberOrders,
-            'pointsEarned' => $pointsEarned,
-            'pointsRedeemed' => $pointsRedeemed,
-            'activeMembers' => $activeMembers,
-            'vouchersRedeemed' => $vouchersRedeemed,
-            'orders' => $orders,
-            'topProducts' => $topProducts,
-            'chartData' => $chartData,
-            'currentPeriod' => $period,
-            'activePage' => 'sales-report'
+            'totalRefund' => $totalRefund,
+            'netCash' => round($totalRevenue - $totalRefund, 2),
+            'totalOrders' => $sales->count,
+            'totalProductsSold' => (clone $items)->sum('qty'),
+            'voucherDiscountTotal' => $sales->discounts ?? 0,
+            'memberOrders' => $sales->vouchers ?? 0,
+            'pointsEarned' => $points->get('earn', 0),
+            'pointsRedeemed' => $points->get('redeem', 0),
+            'activeMembers' => User::where('is_member', true)->where('membership_status', 'active')->count(),
+            'vouchersRedeemed' => UserRewardRedemption::where('created_at', '>=', $start)->where('created_at', '<', $end)->count(),
+            'orders' => (clone $orders)->select(['id', 'order_number', 'user_id', 'metode_pembayaran_id',
+                'paid_at', 'payment_verified_at', 'voucher_code', 'voucher_discount', 'total_bayar', 'midtrans_channel'])
+                ->with(['user:id,name,full_name', 'metodePembayaran'])
+                ->withSum('orderItems', 'qty')->orderByRaw(self::PAID_TIME.' DESC')->latest('id')
+                ->paginate(20, pageName: 'sales_page'),
+            'refunds' => (clone $refunds)->select(['id', 'order_id', 'order_item_id', 'refund_amount', 'refunded_at', 'created_at', 'status', 'return_stage'])
+                ->with(['order:id,order_number', 'orderItem:id,nama_produk'])
+                ->latest('refunded_at')->latest('id')->paginate(20, pageName: 'refunds_page'),
+            'topProducts' => $items->selectRaw('produk_id, SUM(qty) as total_sold')
+                ->groupBy('produk_id')->orderByDesc('total_sold')->orderBy('produk_id')
+                ->limit(5)->with('produk:id,nama_produk')->get(),
+            'chartData' => $this->dailySales($orders, $period),
+            'undatedPaidOrders' => Order::where('payment_status', 'verified')->whereNull('paid_at')->whereNull('payment_verified_at')->count(),
+            'undatedRefunds' => $this->recordedRefunds()->whereNull('refunded_at')->count(),
+            'activePage' => 'sales-report',
         ]);
     }
-    
-    /**
-     * Get start date based on period
-     */
-    private function getStartDate($period, $endDate)
-    {
-        switch($period) {
-            case 'today':
-                return Carbon::today();
-            case '7':
-                return Carbon::now()->subDays(7);
-            case '30':
-                return Carbon::now()->subDays(30);
-            case 'month':
-                return Carbon::now()->startOfMonth();
-            default:
-                return Carbon::now()->subDays(30);
-        }
-    }
-    
-    /**
-     * Fill missing dates with 0 sales
-     */
-    private function fillMissingDates($sales, $startDate, $endDate)
-    {
-        $result = [];
-        $salesByDate = $sales->keyBy('date');
-        
-        $currentDate = $startDate->copy();
-        while ($currentDate <= $endDate) {
-            $dateStr = $currentDate->format('Y-m-d');
-            $result[] = [
-                'date' => $currentDate->format('d M'),
-                'total' => $salesByDate->has($dateStr) ? $salesByDate[$dateStr]->total : 0
-            ];
-            $currentDate->addDay();
-        }
-        
-        return $result;
-    }
-    
-    /**
-     * Export to Excel
-     */
+
     public function export(Request $request)
     {
         Gate::authorize('is-finance');
-        $period = $request->get('period', '30');
-        $endDate = Carbon::now();
-        $startDate = $this->getStartDate($period, $endDate);
-        
-        $orders = Order::with(['user', 'orderItems.produk', 'metodePembayaran'])
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->where('payment_status', 'verified')
-            ->orderBy('created_at', 'desc')
-            ->get();
-        
-        // Create CSV
-        $filename = 'sales_report_' . now()->format('Y-m-d') . '.csv';
-        $headers = [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-        ];
-        
-        $callback = function() use ($orders) {
+        $period = ReportPeriod::from($request);
+        $orders = $this->orders($period);
+        $refunds = $this->refunds($period);
+
+        return response()->streamDownload(function () use ($orders, $refunds) {
             $file = fopen('php://output', 'w');
-            
-            // Header
-            fputcsv($file, ['Order Number', 'Date', 'Customer', 'Products', 'Voucher Code', 'Voucher Discount', 'Total', 'Payment Method']);
-            
-            // Data
-            foreach ($orders as $order) {
-                $products = $order->orderItems->pluck('nama_produk')->implode(', ');
+            fwrite($file, "\xEF\xBB\xBF");
+            fputcsv($file, ['Jenis', 'Waktu (WIB)', 'Nomor pesanan', 'ID retur', 'Pelanggan', 'Produk',
+                'Metode', 'Voucher', 'Diskon voucher', 'Pembayaran', 'Refund'], escape: '');
+
+            foreach ($orders->with(['user:id,name,full_name', 'orderItems:id,order_id,nama_produk', 'metodePembayaran'])
+                ->orderByRaw(self::PAID_TIME.' DESC')->latest('id')->lazy(250) as $order) {
                 fputcsv($file, [
-                    $order->order_number,
-                    $order->created_at->format('d M Y H:i'),
-                    $order->user->full_name ?? $order->user->name,
-                    $products,
-                    $order->voucher_code ?: '-',
-                    'Rp ' . number_format($order->voucher_discount ?? 0, 0, ',', '.'),
-                    'Rp ' . number_format($order->total_bayar, 0, ',', '.'),
-                    $order->metodePembayaran->nama_pembayaran ?? $order->metodePembayaran->nama ?? '-'
-                ]);
+                    'Pembayaran', ($order->paid_at ?? $order->payment_verified_at)->setTimezone(ReportPeriod::TIMEZONE)->format('Y-m-d H:i:s'),
+                    $this->safeCell($order->order_number), '', $this->safeCell($order->user?->full_name ?: $order->user?->name),
+                    $this->safeCell($order->orderItems->pluck('nama_produk')->implode(', ')),
+                    $this->safeCell($order->midtrans_channel ?: ($order->metodePembayaran?->nama_pembayaran ?? $order->metodePembayaran?->nama)),
+                    $this->safeCell($order->voucher_code), $order->voucher_discount, $order->total_bayar, '',
+                ], escape: '');
             }
-            
+            foreach ($refunds->with(['order:id,order_number', 'orderItem:id,nama_produk'])->latest('refunded_at')->latest('id')->lazy(250) as $refund) {
+                fputcsv($file, [
+                    'Refund', $refund->refunded_at->toDateString(), $this->safeCell($refund->order?->order_number),
+                    $refund->id, '', $this->safeCell($refund->orderItem?->nama_produk), '', '', '', '', $refund->refund_amount,
+                ], escape: '');
+            }
             fclose($file);
-        };
-        
-        return response()->stream($callback, 200, $headers);
+        }, 'laporan-penjualan-'.$period->start->toDateString().'-'.$period->end->toDateString().'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    private function orders(ReportPeriod $period): Builder
+    {
+        [$start, $end] = $period->bounds();
+
+        return Order::where('payment_status', 'verified')
+            ->where(fn ($query) => $query->where('paid_at', '>=', $start)->where('paid_at', '<', $end)
+                ->orWhere(fn ($query) => $query->whereNull('paid_at')
+                    ->where('payment_verified_at', '>=', $start)->where('payment_verified_at', '<', $end)));
+    }
+
+    private function recordedRefunds(): Builder
+    {
+        return ProductReturn::where('refund_status', 'Selesai')->where('refund_amount', '>', 0);
+    }
+
+    private function refunds(ReportPeriod $period): Builder
+    {
+        // Refunds are recorded by calendar date, while payments carry a timestamp.
+        return $this->recordedRefunds()
+            ->where('refunded_at', '>=', $period->start->toDateString())
+            ->where('refunded_at', '<', $period->end->addDay()->toDateString());
+    }
+
+    private function dailySales(Builder $orders, ReportPeriod $period): array
+    {
+        $totals = [];
+        foreach ((clone $orders)->toBase()->selectRaw(self::PAID_TIME.' AS paid_time, total_bayar')->cursor() as $row) {
+            $date = CarbonImmutable::parse($row->paid_time, config('app.timezone'))->setTimezone(ReportPeriod::TIMEZONE)->toDateString();
+            $totals[$date] = ($totals[$date] ?? 0) + (float) $row->total_bayar;
+        }
+
+        $chart = [];
+        for ($day = $period->start; $day->lte($period->end); $day = $day->addDay()) {
+            $chart[] = ['date' => $day->format('d M'), 'total' => round($totals[$day->toDateString()] ?? 0, 2)];
+        }
+
+        return $chart;
+    }
+
+    private function safeCell(?string $value): string
+    {
+        $value ??= '';
+
+        return preg_match('/^[\s]*[=+\-@]|^[\t\r\n]/', $value) ? "'".$value : $value;
     }
 }

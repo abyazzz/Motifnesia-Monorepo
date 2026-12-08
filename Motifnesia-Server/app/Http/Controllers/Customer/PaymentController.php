@@ -78,7 +78,7 @@ class PaymentController extends Controller
     {
         $order = $this->ownedOrder($request);
         try {
-            return response()->json(['snap_token' => $midtrans->start($order)]);
+            return response()->json($midtrans->start($order));
         } catch (MidtransUnavailable $exception) {
             return response()->json(['message' => $exception->getMessage()], 503);
         }
@@ -172,7 +172,17 @@ class PaymentController extends Controller
     /**
      * Halaman sukses setelah transaksi
      */
+    public function orderDetails(int $orderId)
+    {
+        return $this->orderPage($orderId, paymentRequired: false);
+    }
+
     public function success($orderId)
+    {
+        return $this->orderPage($orderId, paymentRequired: true);
+    }
+
+    private function orderPage($orderId, bool $paymentRequired)
     {
         if (!Auth::check()) {
             return redirect(FrontendUrl::path('auth.login'));
@@ -187,16 +197,19 @@ class PaymentController extends Controller
             ->first();
 
         if (!$order) {
+            abort_unless($paymentRequired, 404);
+
             return redirect(FrontendUrl::path('customer.home'))->with('error', 'Transaksi tidak ditemukan.');
         }
 
-        if ($order->midtrans_channel && $order->payment_status !== 'verified') {
+        if ($paymentRequired && $order->midtrans_channel && $order->payment_status !== 'verified') {
             return redirect(FrontendUrl::path('customer.payment.index', ['order' => $order->id]));
         }
 
         return $this->page('customer.pages.transactionSuccess', [
             'order' => $order,
             'canConfirmReceipt' => $order->canConfirmReceipt(),
+            ...(! $paymentRequired ? ['itemActions' => PurchaseHistoryController::getHistoryData($order->id)] : []),
         ]);
     }
 }

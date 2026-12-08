@@ -4,13 +4,14 @@ namespace App\Observers;
 
 use App\Models\Notification;
 use App\Models\ProductReturn;
+use App\Services\AdminNotification;
 use App\Support\WebApi\FrontendUrl;
 
 class ProductReturnObserver
 {
     public function created(ProductReturn $return): void
     {
-        $this->notify($return, 'admin.returns.index', null, 'Pengajuan baru menunggu tinjauan Kasir.');
+        $this->notifyAdmin($return, 'admin.returns.index', ['kasir', 'owner'], 'Pengajuan baru menunggu tinjauan Kasir.');
         $this->notify($return, 'customer.returns.index', $return->user_id, 'Pengajuan retur diterima dan menunggu tinjauan Kasir.');
     }
 
@@ -33,13 +34,26 @@ class ProductReturnObserver
         $this->notify($return, 'customer.returns.index', $return->user_id, $message);
 
         if ($return->return_stage === ProductReturn::INSPECTION) {
-            $this->notify($return, 'admin.return-inspections.index', null, 'Bukti paket tersedia untuk pemeriksaan Gudang.');
+            $this->notifyAdmin($return, 'admin.return-inspections.index', ['gudang', 'owner'], 'Bukti paket tersedia untuk pemeriksaan Gudang.');
         } elseif ($return->return_stage === ProductReturn::REFUND) {
-            $this->notify($return, 'admin.refunds.index', null, 'Pemeriksaan retur selesai. Pengembalian dana menunggu Finance.');
+            $this->notifyAdmin($return, 'admin.refunds.index', ['finance', 'owner'], 'Pemeriksaan retur selesai. Pengembalian dana menunggu Finance.');
+        } elseif (in_array($return->return_stage, [ProductReturn::EXCHANGED, ProductReturn::REFUNDED], true)) {
+            $this->notifyAdmin($return, 'admin.returns.index', ['kasir', 'owner'], $message);
+        }
+
+        if ($return->wasChanged('received_at') && $return->received_at) {
+            $roles = $return->return_stage === ProductReturn::REFUND ? ['kasir'] : ['kasir', 'owner'];
+            $this->notifyAdmin($return, 'admin.returns.index', $roles, 'Paket retur sudah diterima dan diperiksa Gudang. '.$message);
         }
     }
 
-    private function notify(ProductReturn $return, string $route, ?int $recipient, string $message): void
+    private function notifyAdmin(ProductReturn $return, string $route, array $roles, string $message): void
+    {
+        AdminNotification::send('return', 'Retur #'.$return->id, $message, FrontendUrl::path($route), $roles,
+            data: $this->context($return));
+    }
+
+    private function notify(ProductReturn $return, string $route, int $recipient, string $message): void
     {
         Notification::create([
             'user_id' => $recipient,
@@ -49,12 +63,17 @@ class ProductReturnObserver
             'link' => FrontendUrl::to($route),
             'priority' => 'normal',
             'is_read' => false,
-            'data' => [
-                'return_id' => $return->id,
-                'order_item_id' => $return->order_item_id,
-                'status' => $return->status,
-                'return_stage' => $return->return_stage,
-            ],
+            'data' => $this->context($return),
         ]);
+    }
+
+    private function context(ProductReturn $return): array
+    {
+        return [
+            'return_id' => $return->id,
+            'order_item_id' => $return->order_item_id,
+            'status' => $return->status,
+            'return_stage' => $return->return_stage,
+        ];
     }
 }

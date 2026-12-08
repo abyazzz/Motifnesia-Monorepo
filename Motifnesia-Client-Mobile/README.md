@@ -1,6 +1,6 @@
 # Motifnesia Client Mobile
 
-Aplikasi Flutter untuk customer, owner, finance, kasir, gudang, dan supplier. Satu sumber Flutter dipakai untuk web, Android, dan iOS. Katalog, kartu, ikon merek, dan materi batik mengacu pada Motifnesia Client Web. Layout memakai navigasi bawah untuk customer dan menu per peran untuk staf. Layout katalog berubah jumlah kolom sesuai lebar layar.
+Aplikasi Flutter Motifnesia untuk pengunjung dan pelanggan. Navigasi utama berisi Beranda, Favorit, Keranjang, Pesanan, dan Akun. Tim toko memakai Client Web. API v1 Motifnesia Server menjadi acuan transaksi, akses data, dan status pembayaran.
 
 ## Persiapan dan tes web
 
@@ -22,24 +22,33 @@ flutter run -d web-server --web-hostname=127.0.0.1 --web-port=8002 \
 
 Buka `http://127.0.0.1:8002` di browser. Gunakan **Device Toolbar** untuk mengecek ukuran ponsel. Flutter menjalankan renderer web, sehingga alur login, formulir, unggah berkas, dan interaksi navigasi bisa diujikan langsung di browser.
 
-Jika alamat API, origin media, atau halaman belanja web berbeda, atur `MOTIFNESIA_API_URL`, `MOTIFNESIA_MEDIA_URL`, dan `MOTIFNESIA_WEB_URL` dengan `--dart-define`. Nomor pembelian WhatsApp mengikuti client web dan dapat diatur memakai `MOTIFNESIA_WHATSAPP`.
+Atur `MOTIFNESIA_API_URL` dan, bila origin gambar terpisah, `MOTIFNESIA_MEDIA_URL` lewat `--dart-define`.
 
 ## Android dan iOS
 
-Setelah SDK tersedia, `./tool/setup-platforms.sh` menghasilkan wrapper Android dan iOS dari Flutter. Gunakan alamat HTTPS server yang dapat dijangkau perangkat. Tambahkan pengaturan signing sesuai lingkungan build, Android toolchain untuk Android, dan Xcode untuk iOS.
+`./tool/setup-platforms.sh` menyiapkan wrapper Android dan iOS. Gunakan Android SDK untuk build Android dan Xcode untuk build iOS. Perangkat fisik memakai URL HTTPS Server yang dapat dijangkau. Untuk emulator Android dengan Server lokal pada port 8000, jalankan:
 
-Android dan iOS menyimpan token di penyimpanan aman platform. Pada web, sesi berada di memori browser sehingga reload halaman membutuhkan masuk ulang.
+```bash
+flutter run -d <id-emulator> \
+  --dart-define=MOTIFNESIA_API_URL=http://10.0.2.2:8000/api/v1
+```
 
-## API dan cakupan
+Android dan iOS menyimpan token di penyimpanan aman platform. Flutter Web menyimpan sesi dalam memori selama tab terbuka.
 
-API v1 yang dipakai Client Web menjadi sumber katalog, validasi, akses, transaksi, pembayaran dan stok. Dokumentasi ada di [Motifnesia Server](../Motifnesia-Server/API-V1.md). Daftar route di `lib/app/routes/` memuat **43 layar** yang sesuai dengan halaman utama dan detail di web. Alias daftar produk, autosuggest, polling, unduhan CSV, dan tampilan bukti adalah aksi di dalam layar.
+## Alur pelanggan
 
-| Peran | Layar dan alur |
+| Akses | Halaman |
 | --- | --- |
-| Tamu dan akun | Katalog, pencarian dan filter, detail produk dan panduan ukuran, masuk, registrasi, reset sandi |
-| Customer | Keranjang, favorit, checkout dan voucher, pembayaran dengan bukti, ringkasan pesanan, profil dan alamat, riwayat dan ulasan, retur, chat, notifikasi dan membership |
-| Admin | Katalog dan edit produk, pelanggan, ulasan, pengiriman dan pembayaran, retur, laporan, notifikasi, slideshow, chat, membership, reward dan broadcast |
-| Gudang dan supplier | Supplier, pembuatan dan detail pengadaan, persetujuan, pengiriman, konfirmasi sampai, penerapan stok, gudang dan stock opname |
+| Beranda | Katalog, pencarian, saran, filter, detail, galeri, stok per varian, panduan ukuran dan ulasan |
+| Favorit | Produk tersimpan, pemilihan varian, dan penghapusan |
+| Keranjang | Pilihan barang, ubah lengan dan ukuran, jumlah, harga setelah diskon, checkout |
+| Pesanan | Pembelian, pembayaran, status pengiriman, bukti, konfirmasi tiba, ulasan, Retur Saya |
+| Akun | Masuk, daftar, pemulihan sandi, profil, alamat, membership, chat, tema, dan keluar |
+| Tombol lonceng | Notifikasi dan tautan ke transaksi, retur, atau fitur pelanggan terkait |
+
+Pembayaran Sandbox membuka halaman Snap Midtrans untuk metode yang dipilih saat checkout, yaitu Mandiri Bill Payment atau QRIS. Sesudah kembali ke Flutter, status dibaca dari API. Tombol **Cek status** juga bisa dipakai ketika browser masih terbuka. Pesanan dan paket membership mengikuti hasil verifikasi Server dan tenggatnya masing-masing.
+
+Lihat [kontrak API](../Motifnesia-Server/API-V1.md) dan [peta navigasi pelanggan](../project-docs/03-CLIENT-MOBILE/design/CUSTOMER-NAVIGATION.md).
 
 ## Struktur `lib/`
 
@@ -48,11 +57,11 @@ Setiap route di `app/routes/` menunjuk langsung ke satu file `*_page.dart` di `v
 Untuk mengecek setelah memasang Flutter:
 
 ```bash
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter test
 flutter build web
 ```
 
-`dart test/contract_check.dart` memeriksa decoder, rute API, pagination, dan bentuk data multipart secara mandiri. Saat migrasi, verifikasi mencakup kecocokan 43 rute layar dengan web, preflight CORS, dan 40 request layar API pada SQLite terisolasi. Decoder Dart memproses 39 respons halaman dan satu redirect aturan bisnis.
+`dart test/contract_check.dart` memeriksa decoder respons, pagination, dan bentuk multipart. Tes widget juga mencakup pembatasan akun dan perpindahan checkout ke pembayaran.
 
 [Dokumentasi setup resmi Flutter](https://docs.flutter.dev/install) · [Dokumentasi web Flutter](https://docs.flutter.dev/platform-integration/web/setup)

@@ -51,7 +51,13 @@ class MotifnesiaApi {
     if (uri != null &&
         uri.hasAuthority &&
         (uri.scheme == 'https' || uri.scheme == 'http')) {
-      if (configured.isNotEmpty && uri.host == base.host) {
+      final advertisedLocally = const {
+        '127.0.0.1',
+        'localhost',
+        '::1',
+      }.contains(uri.host);
+      if ((configured.isNotEmpty && uri.host == base.host) ||
+          (advertisedLocally && origin.host != uri.host)) {
         return origin.replace(path: uri.path, query: uri.query);
       }
       return uri;

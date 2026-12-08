@@ -28,6 +28,8 @@ class _CatalogBannerState extends State<CatalogBanner> {
   Widget build(BuildContext context) {
     final slides = widget.slides;
     final count = slides.isEmpty ? 1 : slides.length;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final colors = Theme.of(context).colorScheme;
     const heroes = ['assets/images/hero_slide_1.png', catalogPortrait];
     return StackGroup([
       SizedBox(
@@ -106,17 +108,39 @@ class _CatalogBannerState extends State<CatalogBanner> {
           alignment: WrapAlignment.center,
           children: [
             for (var index = 0; index < count; index++)
-              IconButton(
-                tooltip: 'Tampilkan slide ${index + 1}',
-                iconSize: 12,
-                onPressed: () => controller.animateToPage(
-                  index,
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOut,
-                ),
-                icon: Icon(
-                  index == selected ? Icons.circle : Icons.circle_outlined,
-                  color: Theme.of(context).colorScheme.primary,
+              Semantics(
+                selected: index == selected,
+                child: IconButton(
+                  tooltip: 'Tampilkan slide ${index + 1}',
+                  onPressed: () {
+                    if (reduceMotion) {
+                      controller.jumpToPage(index);
+                    } else {
+                      controller.animateToPage(
+                        index,
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  },
+                  icon: SizedBox(
+                    width: 24,
+                    child: Center(
+                      child: AnimatedContainer(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 160),
+                        width: index == selected ? 22 : 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          color: index == selected
+                              ? colors.primary
+                              : colors.outline,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
           ],

@@ -12,25 +12,6 @@ Widget metric(BuildContext context, String label, Object? value) => Block(
   ], gap: 5),
 );
 
-Widget metrics(BuildContext context, Map<String, Object?> values) =>
-    LayoutBuilder(
-      builder: (context, constraints) {
-        final count = constraints.maxWidth >= 760 ? 4 : 2;
-        final width = (constraints.maxWidth - 10 * (count - 1)) / count;
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final entry in values.entries)
-              SizedBox(
-                width: width,
-                child: metric(context, entry.key, entry.value),
-              ),
-          ],
-        );
-      },
-    );
-
 Widget detailLine(String title, Object? value) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 3),
   child: Row(

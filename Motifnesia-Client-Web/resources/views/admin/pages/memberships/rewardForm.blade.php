@@ -65,6 +65,11 @@
             <p class="text-xs text-slate-400 mt-1">Batas maksimal nominal diskon dalam Rupiah (contoh: 50000 untuk maksimal diskon Rp 50.000).</p>
         </div>
 
+        <label class="block">
+            <span class="mb-2 block font-semibold">Masa berlaku voucher (hari)</span>
+            <input type="number" name="validity_days" min="1" max="3650" value="{{ old('validity_days', $reward->validity_days ?? 30) }}" required class="w-full rounded-xl border border-white/10 bg-slate-900 p-3 text-white">
+        </label>
+
         <label class="inline-flex items-center gap-3 cursor-pointer">
             <input type="checkbox" name="is_active" value="1" class="w-4 h-4 rounded border-white/20 text-amber-500 focus:ring-amber-500" {{ old('is_active', $reward->exists ? $reward->is_active : true) ? 'checked' : '' }}>
             <span class="text-sm font-bold text-slate-300">Reward aktif dan bisa ditukar customer</span>

@@ -34,14 +34,8 @@ class _MotifnesiaAppState extends State<MotifnesiaApp> {
       builder: (context, _) => MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'Motifnesia',
-        theme: motifnesiaTheme(
-          Brightness.light,
-          staff: session.role == 'admin' || session.role == 'supplier',
-        ),
-        darkTheme: motifnesiaTheme(
-          Brightness.dark,
-          staff: session.role == 'admin' || session.role == 'supplier',
-        ),
+        theme: motifnesiaTheme(Brightness.light),
+        darkTheme: motifnesiaTheme(Brightness.dark),
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
         onGenerateInitialRoutes: (initialRoute) => [
           router.onGenerateRoute(RouteSettings(name: initialRoute)),

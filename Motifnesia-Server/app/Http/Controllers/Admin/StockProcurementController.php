@@ -75,12 +75,15 @@ class StockProcurementController extends Controller
         $validated = $request->validate([
             'note' => 'nullable|string|max:1000',
             'items' => 'required|array',
-            'items.*' => 'array:pendek,panjang,qty_s,qty_m,qty_l,qty_xl',
-            'items.*.pendek' => 'array:qty_s,qty_m,qty_l,qty_xl',
-            'items.*.panjang' => 'array:qty_s,qty_m,qty_l,qty_xl',
+            'items.*' => 'array:pendek,panjang,qty_s,qty_m,qty_l,qty_xl,unit_cost',
+            'items.*.pendek' => 'array:qty_s,qty_m,qty_l,qty_xl,unit_cost',
+            'items.*.panjang' => 'array:qty_s,qty_m,qty_l,qty_xl,unit_cost',
             ...array_fill_keys(array_map(fn ($field) => 'items.*.'.$field, self::QUANTITY_FIELDS), 'nullable|integer|min:0|max:1000000'),
-            'items.*.pendek.*' => 'nullable|integer|min:0|max:1000000',
-            'items.*.panjang.*' => 'nullable|integer|min:0|max:1000000',
+            ...array_fill_keys(array_map(fn ($field) => 'items.*.pendek.'.$field, self::QUANTITY_FIELDS), 'nullable|integer|min:0|max:1000000'),
+            ...array_fill_keys(array_map(fn ($field) => 'items.*.panjang.'.$field, self::QUANTITY_FIELDS), 'nullable|integer|min:0|max:1000000'),
+            'items.*.unit_cost' => 'nullable|numeric|decimal:0,2|min:0|max:1000000000',
+            'items.*.pendek.unit_cost' => 'nullable|numeric|decimal:0,2|min:0|max:1000000000',
+            'items.*.panjang.unit_cost' => 'nullable|numeric|decimal:0,2|min:0|max:1000000000',
         ]);
 
         $items = $this->normalizeItems($validated['items']);
@@ -216,14 +219,15 @@ class StockProcurementController extends Controller
             }
 
             $variants = array_intersect_key($row, ProductVariant::SLEEVES);
-            if ($variants && array_intersect_key($row, array_flip(self::QUANTITY_FIELDS))) {
+            $quantityFields = array_fill_keys(self::QUANTITY_FIELDS, 0);
+            if ($variants && array_intersect_key($row, $quantityFields + ['unit_cost' => null])) {
                 throw ValidationException::withMessages(['items' => 'Isi jumlah pengadaan berdasarkan jenis lengan dan ukuran.']);
             }
             foreach ($variants ?: ['' => $row] as $sleeve => $values) {
-                $qty = array_map('intval', $values + array_fill_keys(self::QUANTITY_FIELDS, 0));
+                $qty = array_map('intval', array_intersect_key($values, $quantityFields) + $quantityFields);
                 $total = array_sum($qty);
                 if ($total > 0) {
-                    $items[(int) $id][$sleeve] = $qty + ['total_qty' => $total];
+                    $items[(int) $id][$sleeve] = $qty + ['total_qty' => $total, 'unit_cost' => $values['unit_cost'] ?? null];
                 }
             }
         }

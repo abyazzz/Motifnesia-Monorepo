@@ -9,6 +9,7 @@ use App\Models\ProductReturn;
 use App\Models\StockProcurement;
 use App\Models\StockProcurementItem;
 use App\Models\User;
+use App\Models\UserRewardRedemption;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -57,15 +58,15 @@ class Page
                     'membership_tier', 'total_spending', 'reward_redemptions_count'];
             }
             if ((int) $model->id === (int) Auth::id()) {
-                $keys = [...$keys, 'membership_status', 'membership_joined_at', 'reward_points',
+                $keys = [...$keys, 'is_member', 'membership_status', 'membership_joined_at', 'reward_points',
                     'membership_tier', 'membership_tier_info', 'total_spending', 'email', 'phone_number'];
             }
 
             $computed = (int) $model->id === (int) Auth::id()
-                ? ['membership_active' => $model->isMemberActive()]
+                ? ['membership_active' => $model->isMemberActive(), 'membership_tier' => $model->membership_tier_info['code']]
                 : [];
 
-            return $model->only($keys) + $computed + array_intersect_key($model->getRelations(), ['orders' => true]);
+            return $computed + $model->only($keys) + array_intersect_key($model->getRelations(), ['orders' => true]);
         }
 
         $computed = match (true) {
@@ -88,6 +89,11 @@ class Page
             $model instanceof StockProcurement => ['status_label' => $model->status_label, 'total_qty' => $model->total_qty],
             $model instanceof StockProcurementItem => ['size_quantities' => $model->sizeQuantities()],
             $model instanceof MembershipReward => ['discount_label' => $model->discount_label, 'exists' => $model->exists],
+            $model instanceof UserRewardRedemption => [
+                'voucher_label' => $model->terms()->discount_label,
+                'voucher_status' => $model->status === 'used' ? 'Terpakai' : ($model->hasExpired() ? 'Kedaluwarsa' : 'Aktif'),
+                'terms' => $model->terms(),
+            ],
             default => [],
         };
 

@@ -90,9 +90,9 @@ Rencana mencakup UC-01 sampai UC-64. Istilah 46 use case pernah disebut sebagai 
 - **Belum dikerjakan pada tahap ini** berarti tahap tersebut masih menjadi pekerjaan lanjutan. Fitur lama atau fondasi yang sudah tersedia tetap dicatat.
 - Status tahap dan status setiap use case perlu diperbarui setelah implementasi dan pengujian. Suatu halaman yang sudah tersedia belum otomatis memenuhi seluruh skenario use case.
 
-**Posisi saat ini** adalah alur retur tahap 7 tersedia di Server dan Web. Tahap 1 dan 2 memiliki alur utama yang sudah diuji. Tahap 3 memiliki autentikasi, pembagian akses awal, dan fungsi pelanggan yang sudah ada. Kelengkapan seluruh skenario tahap 3 masih perlu diperiksa, khususnya pengelolaan akun internal dan pemulihan kata sandi.
+**Posisi saat ini** adalah alur membership tahap 8 tersedia di Server dan Web. Tahap 1 dan 2 memiliki alur utama yang sudah diuji. Tahap 3 memiliki autentikasi, pembagian akses awal, dan fungsi pelanggan yang sudah ada. Kelengkapan seluruh skenario tahap 3 masih perlu diperiksa, khususnya pengelolaan akun internal dan pemulihan kata sandi.
 
-Instruksi pemilik saat ini membatasi pekerjaan implementasi pada **Server dan Web**. Perubahan Mobile ditunda sampai pemilik memintanya kembali. Ketika Mobile dikerjakan, fitur dan kontraknya perlu diselaraskan dengan Server.
+Tahapan awal diterapkan pada **Server dan Web**. Pada 7 Desember 2026 pemilik menyetujui penyelarasan fitur Guest dan Customer ke Mobile. Seluruh Admin memakai Web. Akses Guest dan Customer di Web tetap tersedia selama persetujuan pembimbing atas pembagian akhir masih TBD. [Peta Mobile](project-docs/03-CLIENT-MOBILE/design/CUSTOMER-NAVIGATION.md)
 
 ## Urutan tahap yang ditetapkan
 
@@ -105,9 +105,9 @@ Instruksi pemilik saat ini membatasi pekerjaan implementasi pada **Server dan We
 | 5 | Pembayaran melalui Payment Gateway | UC-20–23 | Mandiri Bill Payment dan QRIS lulus uji checkout, pembayaran, dan webhook pada akun Sandbox. | Gateway membutuhkan pesanan, nominal, dan status transaksi yang jelas. |
 | 6 | Pemenuhan dan Pengiriman | UC-24–27 | Pengemasan, bukti pengiriman, dan konfirmasi penerimaan tersedia di Server dan Web. | Pengemasan dan pengiriman bergantung pada pesanan yang memenuhi syarat pembayaran. |
 | 7 | Retur, Penukaran, dan Refund | UC-39–46 | Pengajuan, pemeriksaan, penukaran, dan refund dari retur tersedia di Server dan Web. Refund pembatalan pesanan berbayar masih lanjutan. | Retur bergantung pada pesanan, pembayaran, pengiriman, dan persediaan. |
-| 8 | Membership, Poin, dan Reward | UC-52–57 | Fondasi sebagian tersedia, penyelesaian tahap masih lanjutan | Aturan poin dan reward mengikuti hasil transaksi, pembatalan, dan refund. |
-| 9 | Interaksi Pelanggan dan Promosi | UC-47–51, UC-58–61 | Fondasi sebagian tersedia, penyelesaian tahap masih lanjutan | Interaksi dan promosi memanfaatkan produk, akun, dan aktivitas transaksi. |
-| 10 | Laporan | UC-62–64 | Ringkasan sebagian tersedia, penyelesaian tahap masih lanjutan | Laporan penuh membutuhkan sumber transaksi, pengadaan, stok, dan refund yang jelas. |
+| 8 | Membership, Poin, dan Reward | UC-52–57 | Membership gratis dan berbayar, pengaturan program, poin, dan reward tersedia di Server dan Web. | Aturan poin dan reward mengikuti hasil transaksi, pembatalan, dan refund. |
+| 9 | Interaksi Pelanggan dan Promosi | UC-47–51, UC-58–61 | Draft chat, ulasan Flutter, notifikasi admin, dan broadcast Live Chat tersedia | Interaksi dan promosi memanfaatkan produk, akun, dan aktivitas transaksi. |
+| 10 | Laporan | UC-62–64 | Laporan penjualan/CSV, persediaan, dan pengadaan tersedia di Web | Laporan penuh membutuhkan sumber transaksi, pengadaan, stok, dan refund yang jelas. |
 
 ## Tahap 1 — Manajemen Produk dan Katalog
 
@@ -127,7 +127,7 @@ Instruksi pemilik saat ini membatasi pekerjaan implementasi pada **Server dan We
 **Lanjutan**
 
 - Cocokkan pencarian, filter, detail, validasi, dan keadaan kosong dengan skenario lengkap UC-09–13.
-- Selaraskan Mobile dengan foto dan varian terbaru ketika pemilik membuka kembali scope Mobile.
+- Mobile menampilkan galeri foto dan stok per kombinasi lengan serta ukuran.
 
 **Hasil yang dituju** adalah produk dapat dikelola oleh peran yang berwenang dan ditemukan pelanggan dengan informasi serta stok varian yang sesuai.
 
@@ -155,7 +155,7 @@ Instruksi pemilik saat ini membatasi pekerjaan implementasi pada **Server dan We
 
 - Cocokkan kebutuhan riwayat dan laporan dengan skenario UC-38, UC-63, dan UC-64.
 - Penerapan saat ini memakai seluruh jumlah PO. Kebutuhan penerimaan parsial, jumlah aktual yang berbeda, pembatalan, dan versi PO masih perlu diputuskan jika akan dimasukkan.
-- Selaraskan Mobile saat scope dibuka kembali.
+- Admin Gudang memakai Web. Mobile membaca stok jual per varian dari Server.
 
 **Hasil yang dituju** adalah jumlah stok per varian dapat ditelusuri dari pengadaan sampai tersedia untuk dijual, termasuk perbedaan stok fisik dan stok sistem.
 
@@ -179,7 +179,7 @@ Instruksi pemilik saat ini membatasi pekerjaan implementasi pada **Server dan We
 - UC-07 pengelolaan akun internal dan hak akses staf belum memiliki aksi khusus yang mencakup fungsi utamanya menurut audit.
 - Pemulihan kata sandi perlu dicocokkan dengan target verifikasi email, termasuk masa berlaku token dan sesi.
 - Periksa kelengkapan UC-01–08 dan UC-15, termasuk data pelanggan, profil, alamat, validasi, dan hak akses sesuai skenario terbaru.
-- Selaraskan kembali Mobile saat pemilik meminta pengerjaannya.
+- Mobile menyediakan autentikasi pelanggan dan menolak masuk untuk akun internal.
 
 **Hasil yang dituju** adalah setiap aktor dapat memakai akun dan data yang menjadi kewenangannya, dengan pengelolaan akun internal oleh Owner.
 
@@ -259,7 +259,7 @@ UC-21 berlangsung pada sistem gateway. UC-22 merupakan komunikasi dari gateway k
 - Saat Kasir menyetujui retur, Server mengecek stok pada produk, jenis lengan, dan ukuran yang sama. Stok yang mencukupi langsung dicadangkan. Jika stok kurang, persetujuan langsung membuka pilihan produk lain dengan harga per item yang sama atau refund di Retur Saya. Jika alternatif seharga kosong, pelanggan bisa memilih refund.
 - Gudang mencatat jumlah dan kondisi barang setelah pelanggan mengunggah foto paket retur. Barang dengan varian sesuai dan kondisi layak jual dapat dikembalikan ke stok. Gudang mencatat pengiriman pengganti dan stok fisik berkurang satu kali.
 - Finance mencatat transfer setelah pemeriksaan Gudang. Pelanggan melihat status, nominal, referensi, dan foto bukti di Retur Saya. Poin pembelian yang pernah diberikan dikoreksi secara proporsional hingga batas saldo yang tersedia.
-- Refund dari pembatalan pesanan berbayar, kebijakan voucher dan ongkos retur, serta penyesuaian Mobile masih terbuka.
+- Refund dari pembatalan pesanan berbayar, kebijakan voucher dan ongkos retur masih terbuka. Mobile memakai alur retur yang tersedia pada Server.
 
 [Kontrak API retur](Motifnesia-Server/API-V1.md#retur-penukaran-dan-refund) · [Bukti pengujian](project-docs/00-GLOBAL/VALIDASI.md#tahap-7-retur-penukaran-dan-refund-5-desember-2026)
 
@@ -270,13 +270,15 @@ UC-21 berlangsung pada sistem gateway. UC-22 merupakan komunikasi dari gateway k
 - Membership customer dan penukaran reward — UC-52–54.
 - Pengelolaan program, reward, dan poin — UC-55–57.
 
-**Pekerjaan tahap ini**
+**Progres Server dan Web**
 
-- Lengkapi aturan program, status membership, perolehan poin, reward, dan penukarannya.
-- Cocokkan perubahan poin dan voucher dengan pembayaran, pembatalan, retur, dan refund yang telah dibahas pada tahap 4–7.
-- Jaga konsistensi transaksi poin dan reward yang sudah dipakai.
+- Customer bisa mendaftar gratis untuk masuk ke level Bronze, Silver, atau Gold sesuai total belanja. Paket Premium tersedia dengan harga awal Rp29.000 untuk 30 hari dan tambahan diskon 2%. Paket diaktifkan setelah pembayaran diverifikasi Midtrans Sandbox. Customer dapat memperpanjang secara manual.
+- Kasir dan Owner dapat mengatur level gratis, menambah atau memperbarui paket, mengelola reward, dan mencatat penyesuaian poin beserta riwayatnya.
+- Poin dasar awal adalah 1 per Rp10.000 belanja bersih produk setelah diskon, dikali pengali level dan dibulatkan ke bawah. Poin tidak kedaluwarsa. Voucher baru berlaku 30 hari secara default dan dapat dipakai bersama diskon membership.
+- Voucher yang dipakai untuk pesanan berstatus kedaluwarsa, dibatalkan oleh Midtrans, atau direfund penuh dikembalikan. Refund parsial mengoreksi poin tanpa mengaktifkan kembali voucher yang sudah dipakai untuk item lain dalam pesanan.
+- Refund dari pembatalan pesanan berbayar tetap tercatat di tahap 7. Antarmuka paket dan pengaturan baru dapat digunakan di Web.
 
-**Hasil yang dituju** adalah program membership bekerja dengan data pelanggan dan hasil transaksi yang dapat ditelusuri.
+[Kontrak API membership](Motifnesia-Server/API-V1.md#program-membership-paket-dan-voucher)
 
 ## Tahap 9 — Interaksi Pelanggan dan Promosi
 
@@ -287,15 +289,14 @@ UC-21 berlangsung pada sistem gateway. UC-22 merupakan komunikasi dari gateway k
 - Notifikasi — UC-58 dan UC-59.
 - Konten dan broadcast promosi — UC-60 dan UC-61.
 
-**Pekerjaan tahap ini**
+**AS-IMPLEMENTED, 8 Desember 2026**
 
-- Cocokkan percakapan, favorit, dan ulasan dengan hak akses serta skenario setiap aktor.
-- Lengkapi pengelolaan notifikasi, konten promosi, dan broadcast.
-- Tentukan teknologi chat dan layanan pengiriman pesan sesuai kebutuhan yang disepakati.
+- Tombol Tanya Admin di Web dan Flutter langsung membuka Live Chat dengan draft foto, nama, SKU, dan harga katalog. Server menyimpan lampiran dan pesan opsional setelah pelanggan memilih Kirim. Chat tetap tersedia di riwayat setelah ditutup dan mengambil pesan baru tiap tiga detik.
+- Form ulasan Flutter menampilkan lima ikon bintang dalam dialog tengah. Tema Flutter memakai navbar mengambang, form dan dialog yang konsisten, serta animasi singkat untuk interaksi.
+- Admin memiliki kotak masuk per akun. Pembayaran berhasil diberitakan ke seluruh peran admin. Kasir menerima hasil pemeriksaan paket retur, Gudang menerima bukti kirim, dan Finance menerima tugas refund.
+- Kasir dan Owner melihat pratinjau promo sebelum mengirim ke percakapan seluruh Customer. Riwayat mencatat jumlah pesan yang tersimpan.
 
-Notifikasi yang menjadi bagian dari pembayaran, pengiriman, atau retur disiapkan ketika tahap terkait dikerjakan. Tahap 9 menyempurnakan fitur interaksi dan pengelolaannya secara keseluruhan.
-
-**Hasil yang dituju** adalah pelanggan dan admin dapat menggunakan fitur komunikasi dan promosi sesuai perannya.
+[Kontrak chat dan broadcast](Motifnesia-Server/API-V1.md#live-chat-dan-broadcast) · [Notifikasi admin](Motifnesia-Server/API-V1.md#notifikasi-admin) · [Gap skenario](project-docs/00-GLOBAL/GAP-ANALYSIS.md)
 
 ## Tahap 10 — Laporan
 
@@ -305,16 +306,13 @@ Notifikasi yang menjadi bagian dari pembayaran, pengiriman, atau retur disiapkan
 - Laporan persediaan — UC-63.
 - Laporan pengadaan — UC-64.
 
-**Pekerjaan tahap ini**
+**AS-IMPLEMENTED, 8 Desember 2026**
 
-- Tentukan periode, filter, rincian, dan format ekspor yang dibutuhkan.
-- Telusuri penjualan ke pembayaran berhasil, serta tampilkan refund secara terpisah.
-- Telusuri laporan persediaan ke saldo dan pergerakan stok per varian.
-- Telusuri laporan pengadaan ke PO, status, penerimaan, dan jumlahnya.
+- Finance dan Owner memilih periode WIB untuk penjualan serta CSV. Pembayaran masuk pada waktu berhasil dan refund tercatat pada tanggal transfer, termasuk refund untuk pesanan yang dibayar pada periode lain.
+- Gudang dan Owner melihat saldo aktif, stok rendah, stok masuk/keluar, opname dan hasil pemeriksaan retur. Hanya unit retur yang dicatat layak jual menambah stok fisik dan stok jual.
+- Laporan pengadaan menampilkan PO, supplier bila tercatat, status, jumlah dipesan, masuk gudang dan sisa. Biaya per unit opsional pada baris PO. Jumlah penerimaan mengikuti mutasi yang tersimpan dan penerapan stok saat ini masih satu kali per PO.
 
-Ringkasan sederhana dapat tersedia saat modul sumber dikerjakan. Penyelesaian laporan penuh berada pada tahap 10.
-
-**Hasil yang dituju** adalah laporan dapat ditelusuri ke data asal dan digunakan oleh admin yang berwenang.
+[Kontrak laporan](Motifnesia-Server/API-V1.md#laporan-admin)
 
 ## Hubungan antar tahap dan payment gateway
 

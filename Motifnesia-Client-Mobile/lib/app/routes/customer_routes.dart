@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:motifnesia_mobile/app/routes/app_route.dart';
 import 'package:motifnesia_mobile/views/customer/pages/cart_page.dart';
+import 'package:motifnesia_mobile/views/customer/pages/orders_page.dart';
 import 'package:motifnesia_mobile/views/customer/pages/catalog/catalog_page.dart';
 import 'package:motifnesia_mobile/views/customer/pages/catalog/product_detail_page.dart';
 import 'package:motifnesia_mobile/views/customer/pages/chat_page.dart';
@@ -9,6 +10,7 @@ import 'package:motifnesia_mobile/views/customer/pages/checkout/order_receipt_pa
 import 'package:motifnesia_mobile/views/customer/pages/checkout/payment_page.dart';
 import 'package:motifnesia_mobile/views/customer/pages/favorites_page.dart';
 import 'package:motifnesia_mobile/views/customer/pages/membership/membership_page.dart';
+import 'package:motifnesia_mobile/views/customer/pages/membership/membership_payment_page.dart';
 import 'package:motifnesia_mobile/views/customer/pages/membership/points_history_page.dart';
 import 'package:motifnesia_mobile/views/customer/pages/membership/vouchers_page.dart';
 import 'package:motifnesia_mobile/views/customer/pages/notifications_page.dart';
@@ -45,12 +47,39 @@ const customerRoutes = [
     role: 'customer',
   ),
   AppRoute(
+    '/orders',
+    'Pesanan',
+    Icons.receipt_long_outlined,
+    OrdersPage.new,
+    role: 'customer',
+  ),
+  AppRoute(
+    '/profile/addresses',
+    'Alamat',
+    Icons.location_on_outlined,
+    AddressesPage.new,
+    role: 'customer',
+  ),
+  AppRoute(
+    '/membership/payments/:id',
+    'Pembayaran Membership',
+    Icons.payment_outlined,
+    MembershipPaymentPage.new,
+    role: 'customer',
+  ),
+  AppRoute(
+    '/returns/:id',
+    'Detail Retur',
+    Icons.assignment_return_outlined,
+    ReturnDetailPage.new,
+    role: 'customer',
+  ),
+  AppRoute(
     '/checkout',
     'Checkout',
     Icons.receipt_long_outlined,
     CheckoutPage.new,
     role: 'customer',
-    showInDrawer: false,
   ),
   AppRoute(
     '/payment',
@@ -58,7 +87,13 @@ const customerRoutes = [
     Icons.payment_outlined,
     PaymentPage.new,
     role: 'customer',
-    showInDrawer: false,
+  ),
+  AppRoute(
+    '/orders/:id',
+    'Detail Pesanan',
+    Icons.receipt_outlined,
+    OrderReceiptPage.new,
+    role: 'customer',
   ),
   AppRoute(
     '/transaction/success/:id',
@@ -67,20 +102,13 @@ const customerRoutes = [
     OrderReceiptPage.new,
     role: 'customer',
   ),
-  AppRoute(
-    '/profile',
-    'Akun Saya',
-    Icons.person_outline,
-    ProfilePage.new,
-    role: 'customer',
-  ),
+  AppRoute('/profile', 'Akun Saya', Icons.person_outline, ProfilePage.new),
   AppRoute(
     '/profile/edit',
     'Ubah Profil',
     Icons.edit_outlined,
     EditProfilePage.new,
     role: 'customer',
-    showInDrawer: false,
   ),
   AppRoute(
     '/notifications',
@@ -114,7 +142,7 @@ const customerRoutes = [
     '/returns',
     'Retur Saya',
     Icons.assignment_return_outlined,
-    ReturnsPage.new,
+    OrdersPage.new,
     role: 'customer',
   ),
   AppRoute(
@@ -126,7 +154,7 @@ const customerRoutes = [
   ),
   AppRoute(
     '/chat',
-    'Bantuan & Chat',
+    'Live Chat',
     Icons.chat_bubble_outline,
     CustomerChatPage.new,
     role: 'customer',

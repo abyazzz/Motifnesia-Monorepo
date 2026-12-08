@@ -31,7 +31,7 @@ class Order extends Model
         'payment_proof',
         'payment_deadline_at',
         'midtrans_channel',
-        'midtrans_snap_token',
+        'midtrans_snap_token', 'midtrans_snap_url',
         'midtrans_page_expires_at',
         'paid_at',
         'payment_verified_at',
@@ -44,9 +44,10 @@ class Order extends Model
         'voucher_discount',
         'membership_tier',
         'membership_tier_discount',
+        'membership_points_award',
     ];
 
-    protected $hidden = ['midtrans_snap_token'];
+    protected $hidden = ['midtrans_snap_token', 'midtrans_snap_url'];
 
     protected $casts = [
         'total_ongkir' => 'decimal:2',
@@ -55,6 +56,7 @@ class Order extends Model
         'membership_tier_discount' => 'decimal:2',
         'payment_deadline_at' => 'datetime',
         'midtrans_snap_token' => 'encrypted',
+        'midtrans_snap_url' => 'encrypted',
         'midtrans_page_expires_at' => 'datetime',
         'paid_at' => 'datetime',
         'payment_verified_at' => 'datetime',

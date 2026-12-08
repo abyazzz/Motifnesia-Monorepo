@@ -16,6 +16,7 @@
         @elseif($notification->type === 'stock') <i class="ri-box-3-line text-xl"></i>
         @elseif($notification->type === 'review') <i class="ri-star-line text-xl"></i>
         @elseif($notification->type === 'return') <i class="ri-arrow-go-back-line text-xl"></i>
+        @elseif($notification->type === 'chat') <i class="ri-chat-3-line text-xl"></i>
         @elseif($isMembershipNotification) <i class="ri-vip-crown-line text-xl"></i>
         @else <i class="ri-notification-3-line text-xl"></i> @endif
     </div>

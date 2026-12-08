@@ -9,6 +9,7 @@ use App\Models\ProductReturn;
 use App\Models\ProductSizeStock;
 use App\Models\Produk;
 use App\Models\User;
+use App\Models\UserRewardRedemption;
 use App\Models\WarehouseStock;
 use App\Support\ProductVariant;
 use DomainException;
@@ -252,7 +253,7 @@ class ReturnWorkflow
         $path = null;
         try {
             $this->transition($id, ProductReturn::REFUND, function (ProductReturn $return) use ($data, &$path) {
-                if ($data['refunded_at'] < $return->received_at->toDateString()) {
+                if ($data['refunded_at'] < $return->received_at->setTimezone('Asia/Jakarta')->toDateString()) {
                     $this->fail('Tanggal transfer harus pada atau setelah pemeriksaan retur.');
                 }
                 $path = $this->media->store($data['refund_proof'], 'refund');
@@ -263,6 +264,14 @@ class ReturnWorkflow
                     'refunded_by' => Auth::id(),
                 ]);
                 $this->reverseEarnedPoints($return);
+                $return->save();
+                $order = $return->order;
+                $order->user?->updateSpendingAndTier();
+                $fullyRefunded = $order->orderItems()->count() === ProductReturn::where('order_id', $order->id)
+                    ->where('return_stage', ProductReturn::REFUNDED)->distinct()->count('order_item_id');
+                if ($fullyRefunded) {
+                    UserRewardRedemption::restoreForOrder($order);
+                }
             });
         } catch (Throwable $error) {
             if ($path) {
@@ -277,7 +286,8 @@ class ReturnWorkflow
         $customer = User::lockForUpdate()->findOrFail($return->user_id);
         $transactions = $customer->pointTransactions()->where('order_id', $return->order_id);
         $earned = (int) (clone $transactions)->where('type', 'earn')->sum('points');
-        $paid = (float) $return->order->total_bayar;
+        $order = $return->order;
+        $paid = $order->membership_points_award === null ? (float) $order->total_bayar : $this->paidMerchandise($order);
         if ($earned <= 0 || $paid <= 0) {
             return;
         }
@@ -333,16 +343,22 @@ class ReturnWorkflow
         $order = $return->order;
         $items = $order->orderItems()->orderBy('id')->get();
         $subtotal = $items->sum(fn (OrderItem $item) => (int) round($item->harga * $item->qty * 100));
-        $shipping = (float) $order->total_ongkir;
-        if ($order->membershipRedemption?->reward?->discount_type === 'free_shipping') {
-            $shipping = max(0, $shipping - (float) $order->voucher_discount);
-        }
-        $merchandisePaid = max(0, min($subtotal, (int) round(((float) $order->total_bayar - $shipping) * 100)));
+        $merchandisePaid = min($subtotal, (int) round($this->paidMerchandise($order) * 100));
         $line = (int) round($return->orderItem->harga * $return->orderItem->qty * 100);
         $preceding = $items->where('id', '<', $return->order_item_id)->sum(fn (OrderItem $item) => (int) round($item->harga * $item->qty * 100));
         $return->refund_amount = $subtotal > 0
             ? (round($merchandisePaid * ($preceding + $line) / $subtotal) - round($merchandisePaid * $preceding / $subtotal)) / 100
             : 0;
+    }
+
+    private function paidMerchandise(Order $order): float
+    {
+        $shipping = (float) $order->total_ongkir;
+        if ($order->membershipRedemption?->terms()->discount_type === 'free_shipping') {
+            $shipping = max(0, $shipping - (float) $order->voucher_discount);
+        }
+
+        return max(0, (float) $order->total_bayar - $shipping);
     }
 
     private function reject(ProductReturn $return): void

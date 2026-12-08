@@ -1,5 +1,5 @@
 name: motifnesia_mobile
-description: Motifnesia untuk pelanggan, admin, dan supplier.
+description: Motifnesia untuk pengunjung dan pelanggan.
 publish_to: none
 version: 1.0.0+1
 environment:

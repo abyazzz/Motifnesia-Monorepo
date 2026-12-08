@@ -30,17 +30,21 @@ class ShoppingCardController extends Controller
         // Ambil semua item keranjang user dengan relasi produk
         $items = ShoppingCard::with('produk')
             ->where('user_id', Auth::id())
+            ->orderBy('id')
             ->get();
 
         // Hitung total
         $total = 0;
         foreach ($items as $item) {
             if ($item->produk) {
-                $total += $item->produk->harga * $item->qty;
+                $total += ($item->produk->harga_diskon ?? $item->produk->harga) * $item->qty;
             }
         }
 
-        return $this->page('customer.pages.shoppingCard', compact('items', 'total'));
+        $tierDiscountPercent = Auth::user()->getTierDiscount();
+        $total -= floor($total * $tierDiscountPercent);
+
+        return $this->page('customer.pages.shoppingCard', compact('items', 'total', 'tierDiscountPercent'));
     }
 
     /**

@@ -143,8 +143,11 @@
             ];
         @endphp
 
-        {{-- USER BELUM DAFTAR MEMBER --}}
-        @if(! $user->isMemberActive())
+        @include('customer.components.membership-plans')
+
+        @if(! $user->isMemberActive() && $user->is_member)
+            <p class="glass-card p-5" style="color:var(--customer-text)">Membership sedang nonaktif. Hubungi Kasir untuk mengaktifkan kembali.</p>
+        @elseif(! $user->isMemberActive())
             <div class="membership-register-grid" style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:24px;align-items:start;">
                 
                 {{-- Benefits Card --}}
@@ -220,7 +223,7 @@
                             <div style="display:flex;justify-content:space-between;font-size:.8rem;color:rgba(255,255,255,.7);margin-bottom:8px;">
                                 <span>Total Belanja: <strong>Rp{{ number_format($tierInfo['current_spending'], 0, ',', '.') }}</strong></span>
                                 @if($tierInfo['next_tier'] !== null)
-                                    <span>Tingkat Berikutnya: <strong>{{ ucfirst($tierInfo['next_tier']) }}</strong></span>
+                                    <span>Tingkat Berikutnya: <strong>{{ $tierInfo['next_tier'] }}</strong></span>
                                 @else
                                     <span>Tingkat Maksimum! 🎉</span>
                                 @endif
@@ -232,9 +235,9 @@
                             </div>
                             
                             @if($tierInfo['next_tier'] !== null)
-                                <p style="color:rgba(255,255,255,.45);font-size:.78rem;margin:0;line-height:1.4;">Belanja kurang <strong>Rp{{ number_format($tierInfo['needed_spending'], 0, ',', '.') }}</strong> untuk naik ke tier {{ ucfirst($tierInfo['next_tier']) }}.</p>
+                                <p style="color:rgba(255,255,255,.45);font-size:.78rem;margin:0;line-height:1.4;">Belanja kurang <strong>Rp{{ number_format($tierInfo['needed_spending'], 0, ',', '.') }}</strong> untuk naik ke tier {{ $tierInfo['next_tier'] }}.</p>
                             @else
-                                <p style="color:#86efac;font-size:.78rem;margin:0;line-height:1.4;">Anda berada di tier tertinggi dengan benefit diskon 5% & 2x poin multiplier!</p>
+                                <p style="color:#86efac;font-size:.78rem;margin:0;line-height:1.4;">Anda berada di level tertinggi dengan diskon {{ round($tierInfo['discount'] * 100) }}% dan pengali {{ $tierInfo['multiplier'] }}×.</p>
                             @endif
                         </div>
                     </div>
@@ -274,6 +277,7 @@
                                         <div style="color:rgba(255,255,255,.62);font-size:.8rem;margin-bottom:12px;">Butuh <strong style="color:#fff;">{{ number_format($reward->points_required, 0, ',', '.') }}</strong> poin</div>
                                         <form action="{{ route('customer.membership.redeem', $reward->id) }}" method="POST">
                                             @csrf
+                                            <input type="hidden" name="request_key" value="{{ \Illuminate\Support\Str::uuid() }}">
                                             <button type="submit" {{ $canRedeem ? '' : 'disabled' }} class="{{ $canRedeem ? 'btn-glow-gold' : '' }}" style="width:100%;padding:10px 14px;border-radius:999px;border:0;font-size:.82rem;font-weight:800;cursor:{{ $canRedeem ? 'pointer' : 'not-allowed' }};background:{{ $canRedeem ? 'linear-gradient(135deg,#c9a84c,#a8832d)' : 'rgba(255,255,255,.08)' }};color:{{ $canRedeem ? '#111' : 'rgba(255,255,255,.32)' }};transition:all 0.3s;">
                                                 {{ $canRedeem ? 'Tukar Voucher' : 'Poin Belum Cukup' }}
                                             </button>
@@ -323,10 +327,10 @@
                             <div style="display:flex;flex-direction:column;gap:8px;">
                                 @forelse($vouchers as $voucher)
                                     <div style="padding:14px;background:rgba(255,255,255,0.015);border:1px solid rgba(255,255,255,0.04);border-radius:14px;display:flex;flex-direction:column;gap:6px;">
-                                        <p style="color:#fff;font-size:.84rem;font-weight:800;margin:0;">{{ $voucher->reward->title ?? 'Voucher Member' }}</p>
+                                        <p style="color:#fff;font-size:.84rem;font-weight:800;margin:0;">{{ $voucher->terms->title ?? 'Voucher Member' }}</p>
                                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;">
                                             <code style="background:rgba(201,168,76,.12);border:1px dashed rgba(201,168,76,.35);color:#c9a84c;border-radius:8px;padding:4px 8px;font-size:.76rem;letter-spacing:0.02em;">{{ $voucher->voucher_code }}</code>
-                                            <span style="color:rgba(255,255,255,.3);font-size:.7rem;">{{ $voucher->status === 'active' ? 'Aktif' : 'Terpakai' }}</span>
+                                            <span style="color:rgba(255,255,255,.3);font-size:.7rem;">{{ $voucher->voucher_status }}</span>
                                         </div>
                                     </div>
                                 @empty

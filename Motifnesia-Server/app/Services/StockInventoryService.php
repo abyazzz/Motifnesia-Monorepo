@@ -17,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 class StockInventoryService
 {
     public const SIZES = ProductVariant::SIZES;
+    public const LOW_STOCK = 10;
 
     public function applyProcurement(StockProcurement $procurement): bool
     {
@@ -174,10 +175,11 @@ class StockInventoryService
         return $opname;
     }
 
-    public function stockMatrix()
+    public function stockMatrix(?int $productId = null)
     {
         return Produk::with(['sizeStocks', 'warehouseStocks'])
             ->where('is_active', true)
+            ->when($productId, fn ($query) => $query->whereKey($productId))
             ->orderBy('nama_produk')
             ->get()
             ->map(function (Produk $product) {
@@ -190,7 +192,8 @@ class StockInventoryService
                         $variant = $systemStocks->get($sleeve)?->get($size)?->first();
                         $system = (int) ($variant?->stok ?? 0);
                         $reserved = (int) ($variant?->reserved_qty ?? 0);
-                        $warehouse = (int) ($warehouseStocks->get($sleeve)?->get($size)?->first()?->stok ?? 0);
+                        $physical = $warehouseStocks->get($sleeve)?->get($size)?->first();
+                        $warehouse = (int) ($physical?->stok ?? 0);
                         $adjustment = max(0, $warehouse - $reserved) - $system;
                         $balance = [
                             'system' => $system,
@@ -199,7 +202,7 @@ class StockInventoryService
                             'reserved' => $reserved,
                             'adjustment' => $adjustment,
                         ];
-                        $variants[$sleeve][$size] = $balance;
+                        $variants[$sleeve][$size] = $balance + ['tracked' => $variant !== null || $physical !== null];
                         foreach ($balance as $key => $qty) {
                             $sizes[$size][$key] = ($sizes[$size][$key] ?? 0) + $qty;
                         }

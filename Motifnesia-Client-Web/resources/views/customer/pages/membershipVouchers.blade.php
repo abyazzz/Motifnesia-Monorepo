@@ -57,13 +57,16 @@
                 <div class="voucher-card-wrapper">
                     <div class="glass-card voucher-card" style="padding:24px;">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
-                            <span style="padding:4px 10px;border-radius:999px;font-size:.72rem;font-weight:800;background:{{ $voucher->status === 'active' ? 'rgba(34,197,94,.12)' : 'rgba(255,255,255,.08)' }};color:{{ $voucher->status === 'active' ? '#86efac' : 'rgba(255,255,255,.45)' }};">{{ strtoupper($voucher->status) }}</span>
+                            <span style="padding:4px 10px;border-radius:999px;font-size:.72rem;font-weight:800;background:{{ $voucher->voucher_status === 'Aktif' ? 'rgba(34,197,94,.12)' : 'rgba(255,255,255,.08)' }};color:{{ $voucher->voucher_status === 'Aktif' ? '#86efac' : 'rgba(255,255,255,.45)' }};">{{ $voucher->voucher_status }}</span>
                             <span style="color:rgba(255,255,255,.35);font-size:.75rem;">{{ optional($voucher->redeemed_at)->format('d M Y') }}</span>
                         </div>
-                        <h2 style="color:#fff;font-size:1.05rem;font-weight:800;margin-bottom:5px;font-family:'Playfair Display',serif;">{{ $voucher->reward->title ?? 'Voucher Member' }}</h2>
-                        <p style="color:#c9a84c;font-size:.82rem;font-weight:800;margin-bottom:12px;">{{ $voucher->reward->discount_label ?? 'Promo Member' }}</p>
+                        <h2 style="color:#fff;font-size:1.05rem;font-weight:800;margin-bottom:5px;font-family:'Playfair Display',serif;">{{ $voucher->terms->title ?? 'Voucher Member' }}</h2>
+                        <p style="color:#c9a84c;font-size:.82rem;font-weight:800;margin-bottom:12px;">{{ $voucher->voucher_label ?? 'Promo Member' }}</p>
                         <code style="display:block;background:rgba(201,168,76,.12);border:1px dashed rgba(201,168,76,.35);color:#c9a84c;border-radius:10px;padding:10px 12px;font-size:.85rem;text-align:center;margin-bottom:12px;letter-spacing:.05em;font-weight:700;">{{ $voucher->voucher_code }}</code>
                         <p style="color:rgba(255,255,255,.42);font-size:.78rem;">Ditukar dengan {{ number_format($voucher->points_used, 0, ',', '.') }} poin.</p>
+                        @if($voucher->expires_at)
+                            <p class="text-sm" style="color:var(--customer-muted)">Berlaku sampai {{ $voucher->expires_at->timezone('Asia/Jakarta')->format('d/m/Y H:i') }} WIB.</p>
+                        @endif
                     </div>
                 </div>
             @empty

@@ -120,7 +120,7 @@ class ReturnController extends Controller
         $data = $request->validate([
             'refund_proof' => 'required|'.ReturnWorkflow::IMAGES.'|max:2048',
             'refund_reference' => 'required|string|max:100',
-            'refunded_at' => 'required|date_format:Y-m-d|before_or_equal:today',
+            'refunded_at' => 'required|date_format:Y-m-d|before_or_equal:'.today('Asia/Jakarta')->toDateString(),
         ]);
         $workflow->recordRefund($id, $data);
 

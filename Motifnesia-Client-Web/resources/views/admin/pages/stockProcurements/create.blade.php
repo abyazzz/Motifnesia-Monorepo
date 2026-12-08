@@ -53,6 +53,7 @@
                                 <th class="px-3 py-4 text-center font-bold">{{ $size }}</th>
                             @endforeach
                             <th class="px-6 py-4 text-center font-bold">Total</th>
+                            <th class="whitespace-nowrap px-4 py-4">Modal per unit (opsional)</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-white/5">
@@ -80,11 +81,17 @@
                                     <td class="px-6 py-4 text-center">
                                         <span class="procurement-row-total inline-flex min-w-14 justify-center px-3 py-2 rounded-xl bg-white/5 text-white font-extrabold border border-white/10" data-row-total="{{ $product->id }}-{{ $sleeve }}">0</span>
                                     </td>
+                                    <td class="px-4 py-4">
+                                        <input type="number" min="0" max="1000000000" step="0.01" name="items[{{ $product->id }}][{{ $sleeve }}][unit_cost]"
+                                               aria-label="Modal per unit {{ $product->nama_produk }} {{ $label }}"
+                                               value="{{ old('items.' . $product->id . '.' . $sleeve . '.unit_cost') }}"
+                                               class="procurement-cost w-40 rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-white" placeholder="Rp">
+                                    </td>
                                 </tr>
                             @endforeach
                         @empty
                             <tr>
-                                <td colspan="7" class="px-6 py-16 text-center text-slate-500">Produk aktif belum tersedia.</td>
+                                <td colspan="8" class="px-6 py-16 text-center text-slate-500">Produk aktif belum tersedia.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -121,6 +128,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const qtyInputs = document.querySelectorAll('.procurement-qty');
+    const costInputs = document.querySelectorAll('.procurement-cost');
     const grandTotal = document.getElementById('procurementGrandTotal');
     const searchInput = document.getElementById('procurementProductSearch');
     const form = document.getElementById('procurementForm');
@@ -152,9 +160,13 @@ document.addEventListener('DOMContentLoaded', () => {
         qtyInputs.forEach(input => {
             if (!Number(input.value)) input.disabled = true;
         });
+        costInputs.forEach(input => {
+            if (input.value === '') input.disabled = true;
+        });
     });
     window.addEventListener('pageshow', () => {
         qtyInputs.forEach(input => input.disabled = false);
+        costInputs.forEach(input => input.disabled = false);
         updateTotals();
     });
 

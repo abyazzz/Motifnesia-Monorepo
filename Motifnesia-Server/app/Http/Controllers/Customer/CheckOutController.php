@@ -42,6 +42,7 @@ class CheckOutController extends Controller
         $cartItems = ShoppingCard::with('produk')
             ->where('user_id', Auth::id())
             ->whereIn('id', $selectedIds)
+            ->orderBy('id')
             ->get();
 
         if ($cartItems->count() !== count($selectedIds)) {
@@ -70,6 +71,8 @@ class CheckOutController extends Controller
         $memberVouchers = $this->availableMemberVouchers(Auth::id());
 
         // Hitung subtotal produk
+        $tierDiscountPercent = $user->getTierDiscount();
+        $tierDiscount = 0;
         $subtotalProduk = 0;
         $products = [];
         
@@ -79,6 +82,10 @@ class CheckOutController extends Controller
             $qty = $item->qty;
             $subtotal = $harga * $qty;
             $subtotalProduk += $subtotal;
+            // Allocate the rounded order discount across rows so their totals add up.
+            $discountSoFar = floor($subtotalProduk * $tierDiscountPercent);
+            $itemTierDiscount = $discountSoFar - $tierDiscount;
+            $tierDiscount = $discountSoFar;
 
             $products[] = [
                 'cart_id' => $item->id,
@@ -90,12 +97,12 @@ class CheckOutController extends Controller
                 'jenis_lengan' => $item->jenis_lengan,
                 'qty' => $qty,
                 'harga' => $harga,
+                'harga_asli' => $item->produk->harga ?? $harga,
                 'harga_diskon' => $harga,
                 'diskon_persen' => $diskonPersen,
+                'diskon_member_item' => $itemTierDiscount,
             ];
         }
-        $tierDiscountPercent = $user->isMemberActive() ? $user->getTierDiscount() : 0.00;
-        $tierDiscount = floor($subtotalProduk * $tierDiscountPercent);
 
         return $this->page('customer.pages.checkOut', compact(
             'products',
@@ -216,6 +223,10 @@ class CheckOutController extends Controller
 
         $voucherDiscount = $voucher ? $this->calculateVoucherDiscount($voucher, $subtotalProduk - $tierDiscount, $totalOngkir) : 0;
         $totalBayar = max(0, $subtotalProduk + $totalOngkir - $tierDiscount - $voucherDiscount);
+        $tier = $user->isMemberActive() ? $user->membership_tier_info : null;
+        $productVoucherDiscount = $voucher?->terms()->discount_type === 'free_shipping' ? 0 : $voucherDiscount;
+        $pointsBase = max(0, $subtotalProduk - $tierDiscount - $productVoucherDiscount);
+        $pointsAward = $tier ? (int) floor($pointsBase / $tier['rupiah_per_point'] * $tier['multiplier']) : 0;
         if ($metodePembayaran->midtrans_channel && MidtransPaymentService::amountInRupiah($totalBayar) === null) {
             throw ValidationException::withMessages(['metode_pembayaran_id' => 'Total pembayaran Midtrans harus lebih dari Rp0 dan dalam rupiah bulat.']);
         }
@@ -242,12 +253,13 @@ class CheckOutController extends Controller
                 'redemption_id' => $voucher->id,
                 'reward_id' => $voucher->reward_id,
                 'code' => $voucher->voucher_code,
-                'title' => $voucher->reward->title ?? 'Voucher Member',
-                'discount_type' => $voucher->reward->discount_type ?? null,
-                'discount_value' => $voucher->reward->discount_value ?? 0,
+                'title' => $voucher->terms()->title ?? 'Voucher Member',
+                'discount_type' => $voucher->terms()->discount_type ?? null,
+                'discount_value' => $voucher->terms()->discount_value ?? 0,
                 'discount' => $voucherDiscount,
             ] : null,
-            'membership_tier' => $user->isMemberActive() ? $user->membership_tier : null,
+            'membership_tier' => $tier['code'] ?? null,
+            'membership_points_award' => $pointsAward,
             'membership_tier_discount' => $tierDiscount,
             'voucher_discount' => $voucherDiscount,
             'total_bayar' => $totalBayar,
@@ -277,10 +289,13 @@ class CheckOutController extends Controller
 
     private function availableMemberVouchers(int $userId)
     {
+        if (! Auth::user()->isMemberActive()) {
+            return collect();
+        }
+
         return UserRewardRedemption::with('reward')
             ->where('user_id', $userId)
-            ->where('status', 'active')
-            ->whereNull('used_at')
+            ->available()
             ->latest()
             ->get()
             ->filter(fn ($voucher) => $voucher->reward !== null)
@@ -291,21 +306,20 @@ class CheckOutController extends Controller
     {
         $voucherCode = trim((string) $voucherCode);
 
-        if ($voucherCode === '') {
+        if ($voucherCode === '' || ! Auth::user()->isMemberActive()) {
             return null;
         }
 
         return UserRewardRedemption::with('reward')
             ->where('user_id', $userId)
             ->where('voucher_code', $voucherCode)
-            ->where('status', 'active')
-            ->whereNull('used_at')
+            ->available()
             ->first();
     }
 
     private function calculateVoucherDiscount(UserRewardRedemption $voucher, float $subtotalProduk, float $totalOngkir): float
     {
-        $reward = $voucher->reward;
+        $reward = $voucher->terms();
 
         if (! $reward) {
             return 0;
